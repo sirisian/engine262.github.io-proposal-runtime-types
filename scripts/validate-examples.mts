@@ -3,8 +3,8 @@
  * Runs every specification-tree example against the built engine262 (the
  * lib/engine262 symlink, same build the playground ships) and reports:
  *
- *   - FAIL: an example completed abruptly without `throws: true`, or completed
- *     normally despite `throws: true`, or a module example failed to link.
+ *   - FAIL: an example completed unexpectedly, including one that threw
+ *     a different diagnostic or error class from the one specified.
  *     These fail the process (exit 1) - the tree must not ship broken examples.
  *   - FINDING: an example ran but its console output differed from `expected`.
  *     These do not fail the process; they are written to the findings report,
@@ -25,110 +25,12 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-
-const engineRoot = pathToFileURL(resolve(import.meta.dirname, "../lib/engine262/lib/")).href;
-const {
-  Agent, ManagedRealm, setSurroundingAgent, inspect,
-  composeModuleLoaders, createBuiltinModuleLoader, CreateBuiltinFunction,
-  CreateNonEnumerableDataPropertyOrThrow, JSStringValue, ThrowCompletion, Value,
-} = await import(`${engineRoot}/engine262.mjs`);
-const { createConsole } = await import(`${engineRoot}/inspector.mjs`);
+import { TypeDiagnosticOf } from "../lib/engine262/lib/engine262.mjs";
+import { runExample, type RunResult } from "../lib/run-spec-example.mts";
 
 import { SPEC_OUTLINE, type SpecSection } from "../playground/devtools/generated/spec-outline.mts";
 import { warnIfOutlineIsStale } from "./outline-freshness.mts";
 import { ALL_EXAMPLES } from "../playground/devtools/spec-tree/examples/index.mts";
-import type { SpecExample } from "../playground/devtools/spec-tree/examples/types.mts";
-
-interface RunResult {
-  completionType: string;
-  errorText?: string;
-  output: string;
-}
-
-async function runExample(example: Pick<SpecExample, "code" | "mode" | "features">): Promise<RunResult> {
-  const features = ["runtime-types", ...(example.features ?? [])];
-  const agent = new Agent({ features });
-  setSurroundingAgent(agent);
-  const realm = new ManagedRealm();
-  if (features.includes("virtual-module-loader")) {
-    // Mirrors playground/devtools/262_worker.mts so examples exercising
-    // preprocessor modules validate the same way they play.
-    const virtualModuleSourceCache = new Map<string, string>();
-    agent.hostDefinedOptions.hostHooks ??= {};
-    // A preprocessor module needs nothing from this host beyond the loader
-    // below: the engine loads it like any other module and reads the macro from
-    // its exports.
-    const builtinLoader = createBuiltinModuleLoader({
-        loadBuiltinModule: (moduleRequest: { Specifier: string }, _realm: unknown, callback: (r: unknown) => void) => {
-          if (virtualModuleSourceCache.has(moduleRequest.Specifier)) {
-            callback(virtualModuleSourceCache.get(moduleRequest.Specifier));
-            return;
-          }
-          // A real Error rather than a thrown STRING, which has no description
-          // for DevTools to render - mirrors the worker.
-          callback(Throw.Error(`No virtual module found for specifier ${moduleRequest.Specifier}. Define one with defineModule(${JSON.stringify(moduleRequest.Specifier)}, source).`) as never);
-        },
-    });
-    // Mirrors the worker: a snippet named `jsx.js` imported as `"./jsx.js"`.
-    // `createBuiltinModuleLoader` declines a relative specifier by contract, so
-    // the request is normalised and DELEGATED rather than loaded here, keeping
-    // one compilation path. The two spellings behave alike rather than naming
-    // one module - this host records a module per referrer either way.
-    const snippetLoader: typeof builtinLoader = (referrer, moduleRequest, hostDefined, finish, suggestError) => {
-      const asked = moduleRequest.Specifier;
-      const stripped = asked.replace(/^\.\//, '');
-      if (stripped !== asked && virtualModuleSourceCache.has(stripped)) {
-        builtinLoader(referrer, { ...moduleRequest, Specifier: stripped }, hostDefined, finish, suggestError);
-        return;
-      }
-      finish(undefined);
-    };
-    agent.hostDefinedOptions.hostHooks.HostLoadImportedModule = composeModuleLoaders([snippetLoader, builtinLoader]);
-    const pop = realm.pushTopContext();
-    const defineModule = CreateBuiltinFunction(
-      function* defineModule([specifier, source]: [unknown, unknown]) {
-        if (!(specifier instanceof JSStringValue) || !(source instanceof JSStringValue)) {
-          return ThrowCompletion(Value("defineModule expects two strings"));
-        }
-        virtualModuleSourceCache.set(specifier.stringValue(), source.stringValue());
-        return Value.undefined;
-      },
-      2,
-      Value("defineModule"),
-      [],
-    );
-    CreateNonEnumerableDataPropertyOrThrow(realm.GlobalObject, Value("defineModule"), defineModule);
-    pop?.();
-  }
-  const output: string[] = [];
-  createConsole(realm, {
-    default(_method: string, args: unknown[]) {
-      output.push(args.map((arg) => inspect(arg)).join(" "));
-    },
-  });
-  let completion;
-  if (example.mode === "module") {
-    const done = Promise.withResolvers<any>();
-    realm.evaluateModule(example.code, "example.mjs", (c: any) => done.resolve(c));
-    completion = await done.promise;
-    if (completion.Type === "normal") {
-      const promise = completion.Value;
-      if (promise?.PromiseState === "rejected") {
-        completion = { Type: "throw", Value: promise.PromiseResult };
-      }
-    }
-  } else {
-    completion = realm.evaluateScriptSkipDebugger(example.code);
-  }
-  let errorText: string | undefined;
-  if (completion.Type === "throw") {
-    const pop = realm.pushTopContext();
-    errorText = inspect(completion.Value);
-    pop?.();
-  }
-  return { completionType: completion.Type, errorText, output: output.join("\n") };
-}
 
 // --probe: quick ad-hoc runs while drafting examples.
 const probeIndex = process.argv.indexOf("--probe");
@@ -182,16 +84,18 @@ for (const example of ALL_EXAMPLES) {
   }
   let result: RunResult;
   try {
-    result = await runExample(example);
+    result = await runExample(example, (error) => TypeDiagnosticOf(error)?.rule);
   } catch (error) {
     console.error(`FAIL   ${label}: harness threw: ${error}`);
     failures += 1;
     continue;
   }
   const abrupt = result.completionType !== "normal";
-  if (abrupt !== !!example.throws) {
+  const expectedError = typeof example.throws === "string" ? example.throws : undefined;
+  if (abrupt !== !!example.throws || (expectedError && result.errorKind !== expectedError)) {
+    const expected = expectedError ?? (example.throws ? "abrupt completion" : "normal completion");
     console.error(
-      `FAIL   ${label}: expected ${example.throws ? "abrupt" : "normal"} completion, got ${result.completionType}` +
+      `FAIL   ${label}: expected ${expected}, got ${result.errorKind ?? result.completionType}` +
         (result.errorText ? `\n       ${result.errorText.split("\n")[0]}` : ""),
     );
     failures += 1;

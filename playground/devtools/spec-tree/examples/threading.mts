@@ -1,9 +1,7 @@
 import type { ExampleChapter } from "./types.mts";
 
 /**
- * Threading (sec-threading and children). The playground runs one agent, so
- * the sections about a second thread observing the first demonstrate the
- * surface and the single-agent semantics rather than a race; each says so.
+ * Use thread handles when an example needs a worker's result.
  * All outputs verified by scripts/validate-examples.mts.
  */
 export const threading: ExampleChapter = [
@@ -16,9 +14,9 @@ export const threading: ExampleChapter = [
   {
     section: "sec-threading-agent-cluster",
     title: "One heap, many agents",
-    summary: "A spawned thread is a new agent of the same cluster sharing one heap: the object the body mutated is the very object here, not a copy. (The playground runs one agent, so the body simply runs on it.)",
-    code: "globalThis.shared = { count: 0 };\nfunction body() { shared.count += 1; return shared.count; }\nbody.callThread();\nconsole.log(typeof shared, shared.count);",
-    expected: "'object' 1",
+    summary: "The worker receives the same object. Waiting for its handle before reading count makes the update observable.",
+    code: "const shared = { count: 0 };\nfunction increment(state) { state.count++; }\nincrement.callThread(shared).then(() => console.log(shared.count));",
+    expected: "1",
   },
   {
     section: "sec-threading-scheduling",
@@ -257,7 +255,7 @@ export const threading: ExampleChapter = [
     title: "A throwing body propagates",
     summary: "The error from a partition surfaces out of the parallel call rather than being swallowed.",
     code: 'Thread.parallelFor(0, 4, (i) => { if (i === 2) throw new RangeError("bad index"); });',
-    throws: true,
+    throws: "RangeError",
     expected: "",
   },
   {

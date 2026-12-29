@@ -23,14 +23,14 @@ export const declarations: ExampleChapter = [
     section: "sec-type-alias-declarations",
     title: "An alias may name itself",
     summary: "A cycle is admitted where it passes through a position holding a reference - here the member written L | null, which is what makes a linked list expressible.",
-    code: "type L = { value: uint8, next: L | null };\nconst n: L = { value: 1, next: { value: 2, next: null } };\nconsole.log(n.next.value);",
+    code: "type L = { value: uint8, next: L | null };\nconst n: L = { value: 1, next: { value: 2, next: null } };\nconsole.log(n.next?.value);",
     expected: "2 (typed)",
   },
   {
     section: "sec-type-alias-declarations",
     title: "A cycle through other aliases",
     summary: "The rule is about the cycle, not about one declaration: two aliases may name each other.",
-    code: "type A = { b: B | null };\ntype B = { a: A | null };\nconst v: A = { b: { a: null } };\nconsole.log(typeof A, v.b.a);",
+    code: "type A = { b: B | null };\ntype B = { a: A | null };\nconst v: A = { b: { a: null } };\nconsole.log(typeof A, v.b?.a);",
     expected: "'object' null",
   },
   {
@@ -42,10 +42,9 @@ export const declarations: ExampleChapter = [
   },
   {
     section: "sec-typed-bindings",
-    title: "const is a promise about the binding, not the value",
-    summary: "A defaulted `const` holds a mutable aggregate the same way `const a = []` does: the contents change, the binding does not. Rebinding it is still refused.",
-    code: "const a: [4].<uint8>;\na[0] = (7 := uint8);\nconsole.log(a.length, a[0]);\nconst b: uint8;\nb = (1 := uint8);",
-    throws: true,
+    title: "A const can hold a mutable array",
+    summary: "A const binding keeps its array. Writes to that array still check the element type.",
+    code: "const a: [4].<uint8>;\na[0] = (7 := uint8);\nconsole.log(a.length, a[0]);",
     expected: "4 (typed) 7 (typed)",
   },
   {
@@ -53,7 +52,7 @@ export const declarations: ExampleChapter = [
     title: "Every declaration form, and every route to the store",
     summary: "The annotation governs the binding whichever form declares it - and a top-level `var` is a property of the global object, so the property carries the type and the two spellings of one store agree.",
     code: "var v: uint8 = 1;\nv = 2;\nconsole.log(v, v is uint8);\nlet a: any = 300;\nglobalThis.v = a;",
-    throws: true,
+    throws: "RangeError",
     expected: "2 (typed) true",
   },
   {
@@ -61,7 +60,15 @@ export const declarations: ExampleChapter = [
     title: "Every assignment is checked",
     summary: "The annotation governs the binding for its whole life - the bad assignment is refused before anything runs.",
     code: 'let a: uint8 = 5;\na = 7;\nconsole.log(a);\na = "x";',
-    throws: true,
+    throws: "rt-assignability",
+    expected: "",
+  },
+  {
+    section: "sec-immutable-binding-stores",
+    title: "An unreachable assignment to const",
+    summary: "A store to an immutable binding is a checking error even inside a function that never runs.",
+    code: "const limit: uint8 = 8;\nfunction reset() { limit = 0; }",
+    throws: "rt-immutable-binding",
     expected: "",
   },
   {
@@ -92,14 +99,14 @@ export const declarations: ExampleChapter = [
     code: 'let ok: uint8 | null;\nconsole.log(ok);\nlet refused: uint8 | string;',
     // The refusal is an EARLY ERROR now, so the log above it never runs: the
     // whole source text is rejected rather than evaluated.
-    throws: true,
+    throws: "rt-missing-default",
     expected: "",
   },
   {
     section: "sec-defaultvalueof",
     title: "Every numeric family has a zero",
     summary: "The rule reads \"if t is a numeric type, return the value of t representing 0\", and the numeric types run wider than the integer widths - a decimal's zero is its shortest cohort member, and a vector's is its lane zero in every lane.",
-    code: "let d: decimal128;\nlet v: float32x4;\nlet m: boolean8;\nlet q: rational;\nconsole.log(d.toString(), String(v.x), m.any(), q.toString());",
+    code: "let d: decimal128;\nlet v: float32x4;\nlet m: boolean8;\nlet q: rational64;\nconsole.log(d.toString(), String(v.x), m.any(), q.toString());",
     expected: "'0' '0' false '0'",
   },
   {
@@ -113,7 +120,7 @@ export const declarations: ExampleChapter = [
     section: "sec-defaultvalueof",
     title: "A parameterization's zero is its base's zero, crossed",
     summary: "The step crosses rather than tests: a parameterization has whatever default its base's zero gets by crossing into it, so `let w: T;` and `let w: T = 0;` succeed together. The dimensions meta type here defines no validate, and the cast declared on float64 is what admits a bare zero - which is what keeps a unit type zero-fillable.",
-    code: "type Dim = { m: number };\nmeta Dim { default = { m: 0 }; subtype(a, b) { return a.m === b.m; } }\ntype Meter = float64.<{ m: 1 }>;\nprimitive float64 { operator float64.<{ m: 1 }>(): float64.<{ m: 1 }> { return this; } }\nlet w: Meter;\nlet v: Meter = 10;\nclass Vector3 { x: Meter; y: Meter; z: Meter; }\nlet field: [3].<Vector3>;\nconsole.log(Number(w), Number(v), Number(field[2].z));",
+    code: "type Dim = { m: number };\nmeta Dim { default = { m: 0 }; subtype(a, b) { return a.m === b.m; } }\ntype Meter = float64.<{ m: 1 }>;\nprimitive float64 { operator float64.<{ m: 1 }>(): float64.<{ m: 1 }> { return this; } }\nlet w: Meter;\nlet v: Meter = 10;\nvalue class Vector3 { x: Meter; y: Meter; z: Meter; }\nlet field: [3].<Vector3>;\nconsole.log(Number(w), Number(v), Number(field[2].z));",
     expected: "0 10 0",
   },
   {
@@ -121,7 +128,7 @@ export const declarations: ExampleChapter = [
     title: "A brand with no way in has no zero",
     summary: "The same rule read the other way. With no cast declared nothing crosses from an unconstrained value, so the parameterization has no default and its declaration needs an initializer - which is also how a class states that its zero-filled form is not meaningful, by holding a field of such a type.",
     code: "type Dim = { m: number };\nmeta Dim { default = { m: 0 }; subtype(a, b) { return a.m === b.m; } }\ntype Meter = float64.<{ m: 1 }>;\nconsole.log('declared');\nlet h: Meter;",
-    throws: true,
+    throws: "rt-missing-default",
     // Nothing prints: the declaration below is refused before the source text
     // runs, which is what an Early Error means.
     expected: "",
@@ -131,7 +138,7 @@ export const declarations: ExampleChapter = [
     title: "A cast is a way in, not a way past",
     summary: "Where a meta type defines validate the crossing still runs it, so a bound that refuses the base's zero leaves the parameterization without one even though a cast is declared, and an out-of-range initializer is refused at the same boundary.",
     code: "type Bnd = { lo: number };\nmeta Bnd { default = { lo: -Infinity }; subtype(a, b) { return a.lo >= b.lo; } validate(v, c) { return Number(v) >= c.lo; } }\nprimitive float64 { operator float64.<{ lo: 0 }>(): float64.<{ lo: 0 }> { return this; } }\nprimitive float64 { operator float64.<{ lo: 1 }>(): float64.<{ lo: 1 }> { return this; } }\nlet ok: float64.<{ lo: 0 }>;\nconsole.log(Number(ok));\nlet refused: float64.<{ lo: 1 }>;",
-    throws: true,
+    throws: "rt-missing-default",
     // As above - the log never runs, because the refusal is a check-time one.
     expected: "",
   },
@@ -147,13 +154,13 @@ export const declarations: ExampleChapter = [
     title: "The inferred type still binds",
     summary: "s inferred string, so a number is refused - by the checker, before the program runs.",
     code: 'let s := "a";\ns = 5;',
-    throws: true,
+    throws: "rt-assignability",
     expected: "",
   },
   {
     section: "sec-narrowing",
     title: "A test refines the branch it guards",
-    code: 'let v: uint8 | string = "hello";\nif (v instanceof string) { console.log("length", v.length); }',
+    code: 'function describe(v: uint8 | string) {\n  if (v instanceof string) console.log("length", v.length);\n}\ndescribe("hello");',
     expected: "'length' 5",
   },
   {
@@ -161,8 +168,15 @@ export const declarations: ExampleChapter = [
     title: "A test that cannot vary is refused",
     summary: "a is a uint8, so instanceof string can never succeed; the checker rejects the dead branch.",
     code: 'let a: uint8 = 5;\nif (a instanceof string) { console.log("impossible"); }',
-    throws: true,
+    throws: "rt-impossible-test",
     expected: "",
+  },
+  {
+    section: "sec-narrowing-flow",
+    title: "Narrow past an early return",
+    summary: "The string branch exits. The remaining path can use the numeric member of the union.",
+    code: 'function lengthOrValue(x: uint8 | string) {\n  if (typeof x === "string") return x.length;\n  return Number(x);\n}\nconsole.log(lengthOrValue("red"), lengthOrValue(7 := uint8));',
+    expected: "3 7",
   },
   {
     section: "sec-canonical-total-order",
@@ -175,14 +189,14 @@ export const declarations: ExampleChapter = [
     section: "sec-narrowto",
     title: "Narrowed to the member",
     summary: "Inside the guarded branch v is a uint8, so arithmetic stays typed.",
-    code: "let v: uint8 | string = (5 := uint8);\nif (v instanceof uint8) { console.log(v + 1); } else { console.log(v.length); }",
+    code: "function next(v: uint8 | string) {\n  if (v instanceof uint8) console.log(v + 1);\n  else console.log(v.length);\n}\nnext(5 := uint8);",
     expected: "6 (typed)",
   },
   {
     section: "sec-narrowfrom",
     title: "The else branch removes the member",
     summary: "Failing the uint8 test leaves string, so .length is well-typed in the else.",
-    code: 'let v: uint8 | string = "hi";\nif (v instanceof uint8) { console.log("number"); } else { console.log("chars:", v.length); }',
-    expected: "'chars:' 2",
+    code: 'function show(v: uint8 | string) {\n  if (v instanceof uint8) console.log("number");\n  else console.log("chars", v.length);\n}\nshow("hi");',
+    expected: "'chars' 2",
   },
 ];

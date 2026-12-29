@@ -26,7 +26,7 @@ export const numericLibrary: ExampleChapter = [
     title: "Checked refuses to wrap",
     summary: "Plain + wraps 255+1 to 0; addChecked raises a RangeError instead.",
     code: "Math.addChecked((255 := uint8), (1 := uint8));",
-    throws: true,
+    throws: "RangeError",
     expected: "",
   },
   {

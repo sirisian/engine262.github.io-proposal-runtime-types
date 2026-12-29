@@ -63,8 +63,8 @@ export const decorators: ExampleChapter = [
   {
     section: "sec-tokenstream.prototype.tostring",
     title: "Round trip to source",
-    code: 'let t = "";\nfunction g(c) { t = c.condition.toString(); }\nif (1 < 2) @g { 1; }\nconsole.log(t);',
-    expected: "'1 < 2'",
+    code: 'let text = "";\nfunction capture(c) { text = c.condition.toString(); }\nfunction run(n: number) {\n  if (n < 2) @capture { return n; }\n}\nrun(1);\nconsole.log(text);',
+    expected: "'n < 2'",
   },
   {
     section: "sec-tokenstream.gensym",
@@ -151,13 +151,13 @@ export const decorators: ExampleChapter = [
     section: "sec-reflection-shape-class",
     title: "The Class shape",
     code: "class Named {}\nconst r = Reflect.getReflection.<Reflect.Class, Named>();\nconsole.log(Object.getOwnPropertyNames(r).join(\",\"), r.type === Named);",
-    expected: "'kind,name,type,abstract,metadata' true",
+    expected: "'kind,name,type,abstract,implements,metadata' true",
   },
   {
     section: "sec-reflection-shape-class-field-layout",
     title: "Where a field sits",
     summary: "The uint32 lands at offset 4 - naturally aligned past the uint8.",
-    code: 'class A { a: uint8; b: uint32; }\nconst layout = Reflect.getReflection.<Reflect.ClassFieldLayout, A>("b");\nconsole.log(layout.kind, layout.offset);',
+    code: 'value class A { a: uint8; b: uint32; }\nconst layout = Reflect.getReflection.<Reflect.ClassFieldLayout, A>("b");\nconsole.log(layout.kind, layout.offset);',
     expected: "'ClassFieldLayout' 4",
   },
   {
@@ -183,6 +183,13 @@ export const decorators: ExampleChapter = [
     title: "Blocks know their statement form",
     code: 'let k;\nlet n = 0;\nfunction g(c) { k = c.kind; }\nouter: while (n < 1) @g { n += 1; }\nconsole.log(k);',
     expected: "'WhileBlock'",
+  },
+  {
+    section: "sec-reflection-shape-interface",
+    title: "Reflect an interface declaration",
+    summary: "The interface record identifies the declared contract by name and type.",
+    code: "interface Named { name: string }\nconst info = Reflect.getReflection.<Reflect.Interface, Named>();\nconsole.log(info.kind, info.name, info.type === (type Named));",
+    expected: "'Interface' 'Named' true",
   },
   {
     section: "sec-reflection-shape-enum",

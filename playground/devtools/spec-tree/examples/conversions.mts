@@ -29,6 +29,13 @@ export const conversions: ExampleChapter = [
     expected: "true",
   },
   {
+    section: "sec-numeric-value-provenance",
+    title: "A known value can still need a cast",
+    summary: "A number binding may be known to hold 5 without retaining a literal's ability to adapt to uint8.",
+    code: "let n: number = 5;\nconst direct: uint8 = 5;\nconst converted: uint8 = n := uint8;\nconsole.log(direct === converted);",
+    expected: "true",
+  },
+  {
     section: "sec-contextual-types",
     title: "The position picks the overload",
     summary: "Bare, Math.sqrt is the float64 signature; in a uint8 position the context selects the integer one.",
@@ -40,7 +47,7 @@ export const conversions: ExampleChapter = [
     title: "However the position spells its type",
     summary: "A literal takes the type its position requires, and a parameter is such a position - so an annotation naming an alias is refused before anything runs, exactly as the same type written inline is.",
     code: "type U = uint8;\nfunction f(p: U) { return p; }\nf(300);",
-    throws: true,
+    throws: "rt-assignability",
     expected: "",
   },
   {
@@ -54,7 +61,7 @@ export const conversions: ExampleChapter = [
     title: "A literal that cannot fit is an early error",
     summary: "300 is not representable in uint8, so the checker refuses the program before it runs.",
     code: "let x: uint8 = 300;",
-    throws: true,
+    throws: "rt-assignability",
     expected: "",
   },
   {
@@ -72,6 +79,13 @@ export const conversions: ExampleChapter = [
     expected: "2.5 (typed)",
   },
   {
+    section: "sec-numeric-parameterization-construction",
+    title: "Construct and remove a numeric tag",
+    summary: "An explicit conversion to the base type removes the parameterization. Both forms carry the same magnitude.",
+    code: 'type Label = { unit: string };\nmeta Label {\n  default = { unit: "" };\n  subtype(a, b) { return a.unit === b.unit; }\n}\ntype Pixels = uint16.<{ unit: "px" }>;\nconst width = 12 := Pixels;\nconst raw = width := uint16;\nconsole.log(Reflect.typeOf(width) === Pixels, Reflect.typeOf(raw) === uint16, Number(raw));',
+    expected: "true true 12",
+  },
+  {
     section: "sec-numericconvert",
     title: "Integer conversion wraps",
     summary: "1024 into uint8 keeps the low bits: 1024 mod 256 is 0. The := cast is the inline conversion spelling.",
@@ -83,7 +97,7 @@ export const conversions: ExampleChapter = [
     title: "A string's sources are those with a canonical text",
     summary: "The rule for `string` divides its sources by whether the source HAS a canonical text rather than by whether it is a primitive - a number, a BigInt and a Boolean each have exactly one text that denotes them, while undefined, null, an object and a Symbol have only a diagnostic one and are refused.",
     code: "function g() { return 5; }\nlet s: string = g();\nconsole.log(s);\nfunction h() { return {}; }\nlet t: string = h();",
-    throws: true,
+    throws: "TypeError",
     expected: "'5'",
   },
   {
@@ -92,6 +106,41 @@ export const conversions: ExampleChapter = [
     summary: "The ordinary primitives convert by ToString and ToBoolean when called as conversions.",
     code: "console.log(string(42), boolean(0), boolean(3));",
     expected: "'42' false true",
+  },
+  {
+    section: "sec-object-literal-conversion",
+    title: "Build an instance from a literal",
+    summary: "The explicit target gives the fields their types and the result its methods.",
+    code: "value class Point {\n  x: uint8;\n  y: uint8;\n  sum() { return this.x + this.y; }\n}\nconst p = { x: 2, y: 3 } := Point;\nconsole.log(Number(p.sum()));",
+    expected: "5",
+  },
+  {
+    section: "sec-fillfromobjectliteral",
+    title: "Fill only the supplied fields",
+    summary: "A shorthand property supplies its field by name. The omitted field keeps its initializer.",
+    code: "value class Pixel { red: uint8; alpha: uint8 = 255; }\nconst red = 12;\nconst pixel = Pixel({ red });\nconsole.log(Number(pixel.red), Number(pixel.alpha));",
+    expected: "12 255",
+  },
+  {
+    section: "sec-initializewithoutconstructors",
+    title: "Initialize inherited fields first",
+    summary: "Literal filling starts with the base fields. The derived initializer can already read them.",
+    code: "value class Base { x: uint8 = 4; }\nvalue class Pair extends Base { y: uint8 = this.x; }\nconst p = {} := Pair;\nconsole.log(Number(p.x), Number(p.y));",
+    expected: "4 4",
+  },
+  {
+    section: "sec-fieldvaluefromliteral",
+    title: "A field can itself take a literal",
+    summary: "The inner literal is filled against the field's class before the outer value is complete.",
+    code: "value class Point { x: uint8; }\nvalue class Marker { at: Point; }\nconst marker = { at: { x: 8 } } := Marker;\nconsole.log(marker.at.x is uint8, Number(marker.at.x));",
+    expected: "true 8",
+  },
+  {
+    section: "sec-fillfromliteral",
+    title: "Fill class elements of an array",
+    summary: "The fixed array supplies the target for each nested element literal.",
+    code: "value class Note { pitch: uint8; }\nconst notes = [{ pitch: 60 }, { pitch: 64 }] := [2].<Note>;\nconsole.log(Number(notes[0].pitch), Number(notes[1].pitch));",
+    expected: "60 64",
   },
   {
     section: "sec-user-defined-conversions",
@@ -106,6 +155,13 @@ export const conversions: ExampleChapter = [
     summary: "A one-parameter constructor converts its parameter type to the class, so a bare 3 becomes a Meters.",
     code: "class Meters { constructor(v: float32) { this.v = v; } }\nfunction len(m: Meters) { return m.v; }\nconsole.log(Number(len(3)));",
     expected: "3",
+  },
+  {
+    section: "sec-declared-conversion-result-admission",
+    title: "A conversion operator checks its own result",
+    summary: "The operator's target supplies its return contract even with a dynamically typed source.",
+    code: "class Reading {\n  operator uint8() { const value: any = 7; return value; }\n}\nconst byte: uint8 = new Reading();\nconsole.log(byte is uint8, Number(byte));",
+    expected: "true 7",
   },
   {
     section: "sec-literal-overload-ranking",

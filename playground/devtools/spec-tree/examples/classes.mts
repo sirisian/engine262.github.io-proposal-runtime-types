@@ -22,6 +22,20 @@ export const classes: ExampleChapter = [
     expected: "2 true",
   },
   {
+    section: "sec-typed-own-property-initializers",
+    title: "Type one own property",
+    summary: "The annotation belongs to this property. It also supplies the numeric context for its initializer.",
+    code: 'const item = { (id: uint64): 9007199254740993, name: "pen" };\nconsole.log(String(item.id), item.name);',
+    expected: "'9007199254740993' 'pen'",
+  },
+  {
+    section: "sec-indexsignatureacceptskey",
+    title: "A numeric key must be canonical",
+    summary: "A uint32 index signature covers the canonical key 1. A leading zero makes a different string key.",
+    code: 'type Table = { [key: uint32]: string };\nconst good: any = { "1": 42 };\nconst other: any = { "01": 42 };\nconsole.log(good is Table, other is Table);',
+    expected: "false true",
+  },
+  {
     section: "sec-sameobjecttype",
     title: "Member order is not identity",
     summary: "Members are matched by key, so the order an object type lists them in is not part of what it is - the clause's own example, and one type.",
@@ -56,11 +70,19 @@ export const classes: ExampleChapter = [
     expected: "false",
   },
   {
+    section: "sec-class-member-kinds",
+    title: "A field cannot replace a method",
+    summary: "The member's first declaration fixes its kind across the inheritance chain.",
+    code: 'class Base { read(): string { return "ok"; } }\nclass Derived extends Base { read: string = "value"; }',
+    throws: "rt-inherited-contract",
+    expected: "",
+  },
+  {
     section: "sec-abstract-classes",
     title: "A method with no body is a contract its subclasses must keep",
     summary: "A member is abstract because it has no body - the `abstract` keyword before it is optional and says the same thing earlier. That makes it an OBLIGATION rather than a hint: a class not declared `abstract` that leaves one unimplemented is a type error, and an EARLY one, so the source is rejected rather than evaluated. Nothing in the program runs, including the parts that would have worked.",
     code: "abstract class Shape {\n  area(): float64;\n}\nclass Circle extends Shape {\n  area(): float64 { return 3.14; }\n}\nclass Square extends Shape { }",
-    throws: true,
+    throws: "rt-inherited-contract",
     expected: "",
   },
   {
@@ -73,7 +95,7 @@ export const classes: ExampleChapter = [
     section: "sec-abstract-classes",
     title: "An abstract class does not instantiate",
     code: "abstract class Shape {}\nnew Shape();",
-    throws: true,
+    throws: "rt-abstract-construction",
     expected: "",
   },
   {
@@ -89,6 +111,13 @@ export const classes: ExampleChapter = [
     summary: "An any value checked against the interface converts each member: the number 300 becomes the string \"300\".",
     code: 'interface Point { x: string }\nfunction anyv() { return { x: 300 }; }\nlet p: Point = anyv();\nconsole.log(p.x, typeof p.x);',
     expected: "'300' 'string'",
+  },
+  {
+    section: "sec-interface-declaration-identity",
+    title: "A fresh interface on each call",
+    summary: "Two executions of the same local declaration produce different nominal interface identities.",
+    code: "function make() {\n  interface Named { name: string }\n  return type Named;\n}\nconst a = make();\nconsole.log(a === a, a === make());",
+    expected: "true false",
   },
   {
     section: "sec-enums",
@@ -112,6 +141,13 @@ export const classes: ExampleChapter = [
     expected: "true",
   },
   {
+    section: "sec-value-classes",
+    title: "Choose value semantics explicitly",
+    summary: "The two classes have the same fields. Only the value class copies its contents on assignment.",
+    code: "value class Pixel { red: uint8 = 1; }\nclass Brush { red: uint8 = 1; }\nconst pixel = new Pixel(), brush = new Brush();\nconst copy = pixel, alias = brush;\ncopy.red = 3;\nalias.red = 3;\nconsole.log(Number(pixel.red), Number(brush.red));",
+    expected: "1 3",
+  },
+  {
     section: "sec-partial-classes",
     title: "Re-opening a class",
     summary: "A partial declaration names an existing class and merges its members in.",
@@ -128,8 +164,8 @@ export const classes: ExampleChapter = [
   {
     section: "sec-declared-zero",
     title: "Without a declared zero the default is derived field by field",
-    summary: "A class that declares none is unaffected: each typed field holds its own type's default.",
-    code: "class Pt { x: uint8; y: uint8; }\nlet p: Pt;\nconsole.log(p.x, p.y);",
+    summary: "Each typed field of a value class supplies its default when the class declares no custom zero.",
+    code: "value class Pt { x: uint8; y: uint8; }\nlet p: Pt;\nconsole.log(p.x, p.y);",
     expected: "0 (typed) 0 (typed)",
   },
   {
@@ -138,5 +174,28 @@ export const classes: ExampleChapter = [
     summary: "The declarations are overloads of one construct signature set, resolved on the same terms as an overloaded call - and the annotation is what admits the set, so an unannotated body keeps the base language's Syntax Error.",
     code: "class Box {\n  constructor(x: uint32) { this.tag = \"number\"; }\n  constructor(x: string) { this.tag = \"string\"; }\n}\nconsole.log(new Box(1 := uint32).tag, new Box(\"a\").tag);",
     expected: "'number' 'string'",
+  },
+  {
+    section: "sec-derived-constructor-initialization",
+    title: "Initialize the base before using this",
+    summary: "The derived constructor accesses the receiver before super has initialized it.",
+    code: 'class Base {}\nclass Item extends Base {\n  name: string;\n  constructor() { this.name = "pen"; super(); }\n}',
+    throws: "rt-derived-constructor",
+    expected: "",
+  },
+  {
+    section: "sec-store-to-a-copy",
+    title: "A write lost in a parameter copy",
+    summary: "The fixed array is passed by value and only written. A ref parameter would update the caller.",
+    code: "function reset(pair: [2].<uint8>) {\n  pair[0] = 0;\n}",
+    throws: "rt-store-to-copy",
+    expected: "",
+  },
+  {
+    section: "sec-readonly-inline-values",
+    title: "Read a copy from a readonly field",
+    summary: "Editing the local copy leaves the stored inline value unchanged.",
+    code: "value class Point { x: uint8 = 2; }\nclass Marker { readonly at: Point = new Point(); }\nconst m = new Marker();\nconst copy = m.at;\ncopy.x = 9;\nconsole.log(Number(m.at.x), Number(copy.x));",
+    expected: "2 9",
   },
 ];

@@ -20,13 +20,33 @@ import { compositesAndMatching } from "./composites-matching.mts";
 import { threading } from "./threading.mts";
 import { expressionsAndJson } from "./expressions-json.mts";
 import { keyedCollections } from "./keyed-collections.mts";
+import { reactivity } from "./reactivity.mts";
 
-/**
- * Every example, in tree order. Chapter modules are added here as coverage
- * phases land; scripts/validate-examples.mts runs this whole list and the
- * coverage checker (final phase) diffs it against the generated outline.
- */
-export const ALL_EXAMPLES: SpecExample[] = [...foundations, ...conversions, ...enforcement, ...declarations, ...operators, ...functions, ...classes, ...reflection, ...numericLibrary, ...arraysAndExtensions, ...grammar, ...typeUniverse, ...referencesAndRegexes, ...generics, ...dependentAndMetadata, ...decorators, ...layoutAndMisc, ...compositesAndMatching, ...threading, ...expressionsAndJson, ...keyedCollections];
+// The panel groups examples by section. Both validation scripts use this list.
+export const ALL_EXAMPLES: SpecExample[] = [
+  ...foundations,
+  ...conversions,
+  ...enforcement,
+  ...declarations,
+  ...operators,
+  ...functions,
+  ...classes,
+  ...reflection,
+  ...numericLibrary,
+  ...arraysAndExtensions,
+  ...grammar,
+  ...typeUniverse,
+  ...referencesAndRegexes,
+  ...generics,
+  ...dependentAndMetadata,
+  ...decorators,
+  ...layoutAndMisc,
+  ...compositesAndMatching,
+  ...threading,
+  ...expressionsAndJson,
+  ...keyedCollections,
+  ...reactivity,
+];
 
 const bySection = new Map<string, SpecExample[]>();
 for (const example of ALL_EXAMPLES) {

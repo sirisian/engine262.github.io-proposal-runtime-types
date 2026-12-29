@@ -29,11 +29,10 @@ export const keyedCollections: ExampleChapter = [
   {
     section: "sec-collection-size",
     title: "A weak collection reports no count",
-    summary:
-      "WeakMap and WeakSet have no size: what they hold may be reclaimed between one step of a walk and the next, so there is no count to report.",
-    code:
-      "const w: WeakMap.<object, uint8> = new WeakMap();\nconst n = w.size;",
-    throws: true,
+    summary: "WeakMap and WeakSet have no size: what they hold may be reclaimed between one step of a walk and the next, so there is no count to report.",
+    code: "const w: WeakMap.<object, uint8> = new WeakMap();\nconst n = w.size;",
+    throws: "rt-undeclared-member",
+    expected: "",
   },
   {
     section: "sec-collection-iteration",
@@ -74,10 +73,10 @@ export const keyedCollections: ExampleChapter = [
   {
     section: "sec-collection-construction",
     title: "A seed is checked on the way in",
-    summary:
-      "Acquiring the type is the same operation as checking that the value was already of it, so a constructor's seed cannot smuggle an entry past the element type.",
+    summary: "Acquiring the type is the same operation as checking that the value was already of it, so a constructor's seed cannot smuggle an entry past the element type.",
     code: 'const s = new Set.<uint8>(["a"]);',
-    throws: true,
+    throws: "rt-collection-seed",
+    expected: "",
   },
   {
     section: "sec-collection-construction",
@@ -100,11 +99,10 @@ export const keyedCollections: ExampleChapter = [
   {
     section: "sec-collection-key-positions",
     title: "A key is checked, not converted",
-    summary:
-      "A boundary converts, and a key is a store whose value is also an identity - so the string conversion does not reach it. Without this, a number key and the string of it were one entry where an untyped Map holds two.",
-    code:
-      'const m = new Map.<string, uint8>();\nconst n = (1 := any);\nm.set(n, 1);',
-    throws: true,
+    summary: "A boundary converts, and a key is a store whose value is also an identity - so the string conversion does not reach it. Without this, a number key and the string of it were one entry where an untyped Map holds two.",
+    code: "const m = new Map.<string, uint8>();\nconst n = (1 := any);\nm.set(n, 1);",
+    throws: "TypeError",
+    expected: "",
   },
   {
     section: "sec-collection-key-positions",

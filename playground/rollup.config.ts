@@ -40,6 +40,7 @@ export default defineConfig({
   input: {
     "devtools/index": "./devtools/index.mts",
     "devtools/worker": "./devtools/262_worker.mts",
+    "devtools/spec-example": "./devtools/spec-tree/worker.mts",
     "classic/index": "./classic/index.mts",
     "classic/worker": "./classic/worker.mts",
     'devtools/formatter_worker': join(libRoot, "front_end/entrypoints/formatter_worker/formatter_worker-entrypoint.ts"),
@@ -54,6 +55,7 @@ export default defineConfig({
     entryFileNames(chunkInfo) {
       if (chunkInfo.name === "devtools/index") return "devtools/index.js";
       if (chunkInfo.name === "devtools/worker") return "devtools/262_worker.js";
+      if (chunkInfo.name === "devtools/spec-example") return "devtools/spec-example.js";
       if (chunkInfo.name === "classic/index") return "classic/index.js";
       if (chunkInfo.name === "classic/worker") return "classic/worker.js";
       if (chunkInfo.name === "devtools/formatter_worker") return "devtools/formatter_worker.js";
@@ -196,7 +198,7 @@ export default defineConfig({
     swc(
       defineRollupSwcOption({
         extensions: [".mts", ".ts"],
-        include: ["devtools/**/*.mts", "classic/**/*.mts", "**/chrome-devtools-frontend/**/*.ts"],
+        include: ["../lib/run-spec-example.mts", "devtools/**/*.mts", "classic/**/*.mts", "**/chrome-devtools-frontend/**/*.ts"],
         exclude: [],
         tsconfig: false,
         jsc: { parser: { syntax: "typescript" }, target: "esnext" },

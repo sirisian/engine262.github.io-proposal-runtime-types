@@ -95,7 +95,7 @@ export class SpecTreePanel extends UI.Widget.VBox {
 class SectionTreeElement extends UI.TreeOutline.TreeElement {
   readonly section: SpecSection;
   readonly #expanded: Set<string>;
-  #matchesSelf = true;
+  #filtering = false;
 
   constructor(section: SpecSection, expanded: Set<string>) {
     super(undefined, undefined, `spec-${section.id}`);
@@ -121,49 +121,49 @@ class SectionTreeElement extends UI.TreeOutline.TreeElement {
   }
 
   override onexpand(): void {
+    if (this.#filtering) return;
     this.#expanded.add(this.section.id);
     saveExpanded(this.#expanded);
   }
 
   override oncollapse(): void {
+    if (this.#filtering) return;
     this.#expanded.delete(this.section.id);
     saveExpanded(this.#expanded);
   }
 
-  /** Returns whether this element remained visible under the filter. */
-  applyFilter(needle: string): boolean {
-    this.#matchesSelf =
-      needle.length === 0 ||
-      this.section.title.toLowerCase().includes(needle) ||
-      this.section.id.includes(needle) ||
-      exampleMatches(this.section.id, needle);
-    let descendantVisible = false;
+  applyFilter(needle: string): void {
+    const matches = this.section.title.toLowerCase().includes(needle) || this.section.id.includes(needle);
+    let visible = matches;
     for (const child of this.children()) {
-      if (child instanceof SectionTreeElement) {
-        descendantVisible = child.hidden === false || descendantVisible;
+      if (child instanceof ExampleTreeElement) {
+        // A parent kept for navigation need not show all its unrelated examples.
+        child.hidden = !matches && !child.matches(needle);
       }
+      if (!child.hidden) visible = true;
     }
-    const visible = this.#matchesSelf || descendantVisible;
     this.hidden = !visible;
-    if (needle.length > 0 && descendantVisible) {
-      this.expand();
-    }
-    return visible;
-  }
-}
-
-function exampleMatches(sectionId: string, needle: string): boolean {
-  for (const example of EXAMPLES_BY_SECTION.get(sectionId) ?? []) {
-    if (example.title.toLowerCase().includes(needle) || example.code.toLowerCase().includes(needle)) {
-      return true;
+    if (needle) {
+      this.#filtering = true;
+      if (visible) this.expand();
+    } else if (this.#filtering) {
+      if (!this.#expanded.has(this.section.id)) this.collapse();
+      else this.expand();
+      this.#filtering = false;
     }
   }
-  return false;
 }
 
 class ExampleTreeElement extends UI.TreeOutline.TreeElement {
+  readonly #searchText: string;
+
+  matches(needle: string): boolean {
+    return this.#searchText.includes(needle);
+  }
+
   constructor(example: SpecExample) {
     super(undefined, false, "spec-example");
+    this.#searchText = [example.title, example.summary, example.code, example.throws].join("\n").toLowerCase();
     this.selectable = false;
     this.setExpandable(false);
     this.title = renderExample(example);
@@ -200,7 +200,12 @@ function renderExample(example: SpecExample): HTMLElement {
   // the frontend goes through a Lit template, which upgrades on connection
   // instead. These two need no more than a button.
   addButton(head, S.engine262(L.engine262.specCopy), () => void copyExample(example));
-  addButton(head, S.engine262(L.engine262.specPlay), () => void playExample(example));
+  const run = addButton(head, S.engine262(L.engine262.specPlay), () => void playExample(example));
+  run.title = S.engine262(L.engine262.specPlayHint);
+  if (typeof example.throws === "string") {
+    const error = example.throws.startsWith("rt-") ? `StaticTypeError (${example.throws})` : example.throws;
+    el(root, "div", "spec-example-summary").textContent = S.engine262(L.engine262.specThrows, { error });
+  }
 
   if (example.summary) {
     const summary = el(root, "div", "spec-example-summary");

@@ -78,10 +78,10 @@ export const compositesAndMatching: ExampleChapter = [
   },
   {
     section: "sec-composite-modifications",
-    title: "Frozen means writes do nothing",
-    summary: "The store is refused as on any frozen object; the composite is unchanged.",
-    code: "const c = Composite({ x: 1 });\nc.x = 2;\nconsole.log(c.x);",
-    expected: "1",
+    title: "A frozen record refuses a store",
+    summary: "Reflect.set reports the failed write and the original field is still readable.",
+    code: 'const c = Composite({ x: 1 });\nconsole.log(Reflect.set(c, "x", 2), c.x);',
+    expected: "false 1",
   },
   {
     section: "sec-composite-deviations",
@@ -122,6 +122,20 @@ export const compositesAndMatching: ExampleChapter = [
     title: "A field keeps its type",
     code: "type T = [uint8, uint8];\nconsole.log(Reflect.typeOf(Composite.<T>([1, 2])[0]) === uint8);",
     expected: "true",
+  },
+  {
+    section: "sec-compositemembership",
+    title: "Membership reads the existing shape",
+    summary: "An ordinary number in a frozen record stays a number when tested against a byte field.",
+    code: "const point = Composite({ x: 5 });\nconsole.log(point is Composite.<{ x: number }>, point is Composite.<{ x: uint8 }>);",
+    expected: "true false",
+  },
+  {
+    section: "sec-compositefieldmatches",
+    title: "Match a nested field",
+    summary: "The nested requirement checks the actual stored type at the leaf.",
+    code: "const item = Composite({ child: Composite({ n: (7 := uint8) }) });\ntype Byte = Composite.<{ child: { n: uint8 } }>;\ntype Word = Composite.<{ child: { n: uint16 } }>;\nconsole.log(item is Byte, item is Word);",
+    expected: "true false",
   },
   {
     section: "sec-compositeshape",
@@ -189,6 +203,13 @@ export const compositesAndMatching: ExampleChapter = [
     expected: "true true 3",
   },
   {
+    section: "sec-buildcompositefromshape",
+    title: "Build and intern a typed record",
+    summary: "Construction converts to the requested field type. Equal canonical records share identity.",
+    code: "type Point = { x: uint8 };\nconst a = Composite.<Point>({ x: 3 });\nconst b = Composite.<Point>({ x: (3 := uint8) });\nconsole.log(a.x is uint8, a === b);",
+    expected: "true true",
+  },
+  {
     section: "sec-composite.iscomposite",
     title: "What lives on Composite",
     code: 'console.log(Object.getOwnPropertyNames(Composite).join(","));',
@@ -212,7 +233,7 @@ export const compositesAndMatching: ExampleChapter = [
     title: "No weak identity",
     summary: "A composite is its contents, so there is nothing for a weak reference to observe the death of.",
     code: "new WeakRef(Composite({ x: 1 }));",
-    throws: true,
+    throws: "rt-weak-target",
     expected: "",
   },
   {
@@ -231,8 +252,8 @@ export const compositesAndMatching: ExampleChapter = [
   {
     section: "sec-patternmatches",
     title: "A pattern is a test",
-    summary: "The same pattern that selects an arm answers a boolean through is.",
-    code: 'console.log([1, 2] is [let a, let b], match ([1, 2]) { when [let a, let b]: a + b; default: 0; });',
+    summary: "The two names are available in the branch where the array pattern succeeds.",
+    code: "function pair(value: any) {\n  if (value is [let a, let b]) console.log(true, a + b);\n}\npair([1, 2]);",
     expected: "true 3",
   },
   {
@@ -251,7 +272,7 @@ export const compositesAndMatching: ExampleChapter = [
   {
     section: "sec-matchtypepattern",
     title: "A type pattern tests membership",
-    code: 'console.log(uint8(1) is let x: uint8, 1 is let x: uint8);',
+    code: "function byte(x: any) {\n  if (x is let n: uint8) return true;\n  return false;\n}\nconsole.log(byte(uint8(1)), byte(1));",
     expected: "true false",
   },
   {
@@ -271,13 +292,13 @@ export const compositesAndMatching: ExampleChapter = [
   {
     section: "sec-matchconstant",
     title: "A constant pattern",
-    code: 'console.log(match (2) { when 1: "one"; when 2: "two"; default: "other"; });',
+    code: 'function count(n: number) {\n  return match (n) {\n    when 1: "one";\n    when 2: "two";\n    default: "other";\n  };\n}\nconsole.log(count(2));',
     expected: "'two'",
   },
   {
     section: "sec-matchrange",
     title: "A range pattern",
-    code: 'console.log(match (5) { when 1..<3: "low"; when 4..<6: "mid"; default: "high"; });',
+    code: 'function band(n: number) {\n  return match (n) {\n    when 1..<3: "low";\n    when 4..<6: "mid";\n    default: "high";\n  };\n}\nconsole.log(band(5));',
     expected: "'mid'",
   },
   {
@@ -297,14 +318,14 @@ export const compositesAndMatching: ExampleChapter = [
   {
     section: "sec-pattern-matching",
     title: "match picks the first arm",
-    code: 'console.log(match (2) { when 1: "one"; when 2: "two"; default: "other"; });',
-    expected: "'two'",
+    code: 'function describe(n: number) {\n  return match (n) {\n    when 0: "empty";\n    when 1: "single";\n    default: "many";\n  };\n}\nconsole.log(describe(0), describe(3));',
+    expected: "'empty' 'many'",
   },
   {
     section: "sec-match-expression",
     title: "Ranges and guards as arms",
-    code: 'console.log(match (5) { when 1..<3: "low"; when 4..<6: "mid"; default: "high"; });\nconsole.log(match (5) { when let x if (x > 3): "big"; default: "small"; });',
-    expected: "'mid'\n'big'",
+    code: 'function describe(n: number) {\n  return match (n) {\n    when 1..<3: "low";\n    when let x if (x > 3): "big";\n    default: "small";\n  };\n}\nconsole.log(describe(1), describe(5));',
+    expected: "'low' 'big'",
   },
   {
     section: "sec-match-patterns",
@@ -316,7 +337,7 @@ export const compositesAndMatching: ExampleChapter = [
     section: "sec-match-patterns",
     title: "A binding may require a type",
     summary: "when let x: uint8 matches only a value of that type - an untyped 5 falls through.",
-    code: 'console.log(match (uint8(5)) { when let x: uint8: "typed"; default: "no"; });\nconsole.log(match (5) { when let x: uint8: "typed"; default: "no"; });',
+    code: 'function kind(value: any) {\n  return match (value) {\n    when let n: uint8: "typed";\n    default: "no";\n  };\n}\nconsole.log(kind(uint8(5)));\nconsole.log(kind(5));',
     expected: "'typed'\n'no'",
   },
   {
@@ -330,15 +351,15 @@ export const compositesAndMatching: ExampleChapter = [
     section: "sec-pattern-static-semantics",
     title: "Arms narrow the subject",
     summary: "Each arm's binding carries its matched type, so the string arm may take .length and the uint8 arm may do typed arithmetic.",
-    code: 'let v: uint8 | string = "hi";\nconst r = match (v) { when let s: string: s.length; when let n: uint8: n + (1 := uint8); };\nconsole.log(r);',
+    code: 'function show(v: string | uint8) {\n  const r = match (v) {\n    when let s: string: s.length;\n    when let n: uint8: n + (1 := uint8);\n  };\n  console.log(r);\n}\nshow("hi");',
     expected: "2",
   },
   {
     section: "sec-is-pattern",
     title: "is takes a pattern too",
     summary: "The binding form answers a boolean and binds in the branch it guards.",
-    code: "console.log(uint8(1) is let x: uint8, 1 is let x: uint8, typeof (1 is 1));\nconst val = 5;\nlet out = \"X\";\nif (val is let x) { out = String(x); }\nconsole.log(out);",
-    expected: "true false 'boolean'\n'5'",
+    code: 'function print(value: any) {\n  if (value is let n: uint8) console.log(String(n));\n}\nprint(uint8(5));\nprint("hi");',
+    expected: "'5'",
   },
   {
     section: "sec-custommatcher-symbol",

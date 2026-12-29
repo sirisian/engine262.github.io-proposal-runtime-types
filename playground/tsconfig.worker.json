@@ -10,5 +10,5 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["./classic/**.mts", "./devtools/262_worker.mts"]
+  "include": ["./classic/**.mts", "./devtools/262_worker.mts", "./devtools/spec-tree/worker.mts"]
 }

@@ -37,7 +37,7 @@ export const referencesAndRegexes: ExampleChapter = [
     section: "sec-reference-parameters-and-arguments",
     title: "A ref parameter needs a ref argument",
     code: "function f(ref a) { a++; }\nf(5);",
-    throws: true,
+    throws: "rt-reference-argument",
     expected: "",
   },
   {
@@ -45,7 +45,7 @@ export const referencesAndRegexes: ExampleChapter = [
     title: "The borrowed location must match the type",
     summary: "An untyped number is not an int32 location, so the borrow is refused.",
     code: "function f(ref a: int32) { a++; }\nlet a = 5;\nf(ref a);",
-    throws: true,
+    throws: "TypeError",
     expected: "",
   },
   {
@@ -54,6 +54,14 @@ export const referencesAndRegexes: ExampleChapter = [
     summary: "Writes flow both ways through the alias; ref b = retargets the binding itself.",
     code: "let a = [5, 6];\nlet ref b = a[0];\nb = 10;\nconsole.log(a[0]);\na[0] = 42;\nconsole.log(b);\nref b = a[1];\nb = 99;\nconsole.log(a[0], a[1]);",
     expected: "10\n42\n42 99",
+  },
+  {
+    section: "sec-reference-alias-write-permission",
+    title: "A read-only alias cannot be upgraded",
+    summary: "A const reference permits reads. Assigning through it would require write permission.",
+    code: "let n: uint8 = 1;\nconst ref alias = n;\nalias = 2;",
+    throws: "rt-immutable-binding",
+    expected: "",
   },
   {
     section: "sec-reference-iteration",
@@ -71,8 +79,8 @@ export const referencesAndRegexes: ExampleChapter = [
   {
     section: "sec-soa-references",
     title: "A borrow into a column store",
-    summary: "The element has no single address; the reference is the columns plus the index, and writes land in them.",
-    code: "class P { x: uint8; }\nconst s = new SoA.<P>();\ns.push({ x: 1 });\nlet ref e = s[0];\ne.x = (5 := uint8);\nconsole.log(s[0].x);",
+    summary: "The reference identifies a row in the column store, so assigning its x field updates the corresponding column.",
+    code: "value class P { x: uint8; }\nconst s = new SoA.<P>();\ns.push({ x: 1 });\nlet ref e = s[0];\ne.x = (5 := uint8);\nconsole.log(s[0].x);",
     expected: "5 (typed)",
   },
   {
@@ -80,7 +88,7 @@ export const referencesAndRegexes: ExampleChapter = [
     title: "The loop rule",
     summary: "Resizing the array while a reference into it is live is refused at the operation.",
     code: "let a = [1, 2];\nfor (let ref e of a) { a.push(9); }",
-    throws: true,
+    throws: "TypeError",
     expected: "",
   },
   {

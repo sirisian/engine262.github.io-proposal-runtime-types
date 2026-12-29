@@ -32,7 +32,7 @@ export const operators: ExampleChapter = [
     title: "Different value types do not mix",
     summary: "Neither operand is assignable to the other, so the program states a conversion or is refused.",
     code: "let a: uint8 = 1;\nlet b: uint16 = 1;\na + b;",
-    throws: true,
+    throws: "rt-numeric-operator",
     expected: "",
   },
   {
@@ -44,10 +44,10 @@ export const operators: ExampleChapter = [
   },
   {
     section: "sec-which-operations-each-family-defines",
-    title: "The complex family computes, and refuses what it does not define",
-    summary: "Multiply, divide and the rest are defined over the pair; lessThan is not, since the complex numbers are not ordered. The arithmetic is C99 Annex G's, which is what an engine backed by a hardware complex type implements.",
-    code: "const a = complex(3, 4), b = complex(1, 2);\nconsole.log((a * b).toString(), (a / b).toString());\nconsole.log(Math.abs(a), Math.conj(a).toString());\na < b;",
-    throws: true,
+    title: "Complex arithmetic and ordering",
+    summary: "The arithmetic works on both components. Erasing the operands delays the unsupported comparison until execution.",
+    code: "const a = complex(3, 4), b = complex(1, 2);\nconsole.log((a * b).toString(), (a / b).toString());\nconsole.log(Math.abs(a), Math.conj(a).toString());\nconst left: any = a, right: any = b;\nleft < right;",
+    throws: "TypeError",
     expected: "'-5+10i' '2.2-0.4i'\n5 '3-4i'",
   },
   {
@@ -55,7 +55,7 @@ export const operators: ExampleChapter = [
     title: "Families define different operations",
     summary: "Bitwise operations belong to the integer family; a float operand is refused.",
     code: "let f: float32 = 1.5;\nf & f;",
-    throws: true,
+    throws: "rt-numeric-operator",
     expected: "",
   },
   {
@@ -94,9 +94,9 @@ export const operators: ExampleChapter = [
   },
   {
     section: "sec-equality-and-comparison",
-    title: "Literals compare, variables discriminate",
-    summary: "A literal takes the typed side's type, so it compares equal; an untyped variable is a number, a different type, so === is false - as is uint8 against uint16.",
-    code: "let n = 5;\nconsole.log((5 := uint8) === 5, (5 := uint8) === n, (5 := uint8) === (5 := uint16), (5 := uint8) === (5 := uint8));",
+    title: "Compare a literal and an erased argument",
+    summary: "The literal can adapt to the typed operand. The dynamic comparison sees each argument's actual numeric type.",
+    code: "function compare(other: any) { return (5 := uint8) === other; }\nconsole.log((5 := uint8) === 5, compare(5),\n  compare(5 := uint16), compare(5 := uint8));",
     expected: "true false false true",
   },
   {

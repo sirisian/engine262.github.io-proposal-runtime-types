@@ -12,7 +12,7 @@ export const enforcement: ExampleChapter = [
     title: "The check at the any boundary",
     summary: "A value reaches a typed position with its type unknown only through any; the boundary is where the violation surfaces.",
     code: "let boxed: any = 300;\nlet a: uint8 = boxed;",
-    throws: true,
+    throws: "RangeError",
     expected: "",
   },
   {
@@ -27,6 +27,34 @@ export const enforcement: ExampleChapter = [
     title: "RuntimeTypeOf on the existing types",
     code: 'console.log(Reflect.typeOf("x") === string, Reflect.typeOf(5n) === bigint);',
     expected: "true true",
+  },
+  {
+    section: "sec-selected-construction-admission",
+    title: "Select a tagged union member",
+    summary: "The tag selects a complete member for this literal. Its payload is initialized as a byte.",
+    code: 'type Event = { kind: "count", value: uint8 } | { kind: "text", value: string };\nconst event: Event = { kind: "count", value: 5 };\nconsole.log(event.kind, event.value is uint8);',
+    expected: "'count' true",
+  },
+  {
+    section: "sec-inherited-storage-contracts",
+    title: "An inherited property backs a contract",
+    summary: "The inherited byte is evidence for the receiver. A write through the prototype cannot invalidate that evidence.",
+    code: 'const defaults = { code: (5 := uint8) };\nconst row: { code: uint8 } = Object.create(defaults);\ntry { Reflect.set(defaults, "code", "bad"); }\ncatch (e) { console.log(e.name); }\nconsole.log(Number(row.code));',
+    expected: "'TypeError'\n5",
+  },
+  {
+    section: "sec-typed-store-continuations",
+    title: "A store can create an own property",
+    summary: "Prototype delegation preserves the admitted value when the store creates a property on the receiver.",
+    code: 'const base = { n: (1 := uint8) };\nconst row: { n: uint8 } = Object.create(base);\nrow.n = 7;\nconsole.log(Object.hasOwn(row, "n"), row.n is uint8, Number(base.n));',
+    expected: "true true 1",
+  },
+  {
+    section: "sec-structural-receiving-observations",
+    title: "Observe an aliased getter once",
+    summary: "Both fields refer to the same source object. A single receiving operation reuses the observation for the shared key.",
+    code: 'let reads = 0;\nconst child = { get name() { reads++; return "Jo"; } };\nconst input: any = { left: child, right: child };\ntype Named = { readonly name: string };\nconst pair: { left: Named, right: Named } = input;\nconsole.log(reads);',
+    expected: "1",
   },
   {
     section: "sec-type-membership",
@@ -47,7 +75,7 @@ export const enforcement: ExampleChapter = [
     title: "The wrong kind is a TypeError",
     summary: "Out-of-range numbers are RangeErrors; a value of the wrong type entirely is a TypeError - and the message points at parse.",
     code: 'let boxed: any = "hi";\nlet a: uint8 = boxed;',
-    throws: true,
+    throws: "TypeError",
     expected: "",
   },
   {
@@ -56,6 +84,13 @@ export const enforcement: ExampleChapter = [
     summary: "RequireType at the argument boundary hands the function a value of the parameter's type.",
     code: "function f(x: uint8) { return x; }\nlet boxed: any = 9;\nconsole.log(f(boxed) instanceof uint8);",
     expected: "true",
+  },
+  {
+    section: "sec-ordinary-nominal-prototype-obligations",
+    title: "Keep a required prototype link",
+    summary: "Once the object crosses the class boundary its alias cannot sever the prototype that establishes membership.",
+    code: "class Item {}\nconst alias: any = new Item();\nconst item: Item = alias;\nconsole.log(Reflect.setPrototypeOf(alias, null), item instanceof Item);",
+    expected: "false true",
   },
   {
     section: "sec-check-insertion",
@@ -69,7 +104,7 @@ export const enforcement: ExampleChapter = [
     title: "A function literal is checked where it stands",
     summary: "An argument is a check site, and a literal written at one is checked like anything else - a written return that does not match is refused before anything runs, which is why nothing prints.",
     code: "function h(f: (x: uint8) => uint8) { return \"took\"; }\nh((x: uint8): string => \"wrong\");",
-    throws: true,
+    throws: "rt-assignability",
     expected: "",
   },
   {
@@ -77,7 +112,15 @@ export const enforcement: ExampleChapter = [
     title: "Returns are boundaries too",
     summary: "An any value crossing a declared return type is checked exactly like an assignment.",
     code: "function get(): uint8 { let boxed: any = 300; return boxed; }\nget();",
-    throws: true,
+    throws: "RangeError",
+    expected: "",
+  },
+  {
+    section: "sec-constant-arguments",
+    title: "Check a known argument against where",
+    summary: "The literal already violates the predicate. The call is rejected even inside an unused function.",
+    code: "function positive(n: uint8): uint8 where n > 0 { return n; }\nfunction unused() { return positive(0); }",
+    throws: "rt-where-unsatisfied",
     expected: "",
   },
   {
@@ -92,7 +135,7 @@ export const enforcement: ExampleChapter = [
     title: "A typed property",
     summary: "A property descriptor may carry a type: it defaults, and every store is checked.",
     code: 'let o = {};\nObject.defineProperty(o, "x", { type: uint8, writable: true });\nconsole.log(o.x);\no.x = 300;',
-    throws: true,
+    throws: "RangeError",
     expected: "0 (typed)",
   },
   {
@@ -100,8 +143,15 @@ export const enforcement: ExampleChapter = [
     title: "Typed fields cannot be deleted",
     summary: "A class with a typed field is sealed and the field is load-bearing; delete is refused.",
     code: "class P { x: uint8 = (1 := uint8); }\nconst p = new P();\nconsole.log(delete p.x);",
-    throws: true,
+    throws: "rt-typed-delete",
     expected: "",
+  },
+  {
+    section: "sec-library-instance-members",
+    title: "An Error subclass inherits message",
+    summary: "The checker includes the own property supplied by Error and the inherited toString method.",
+    code: 'class ParseError extends Error {}\nconst problem = new ParseError("missing token");\nconsole.log(problem.message, problem.toString());',
+    expected: "'missing token' 'Error: missing token'",
   },
   {
     section: "sec-instanceof-for-type-objects",

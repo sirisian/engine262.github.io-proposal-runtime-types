@@ -11,27 +11,21 @@ export interface SpecExample {
   title: string;
   /** Optional one-line description shown above the code. */
   summary?: string;
-  /** The self-contained source the play button evaluates in the console. */
+  /** Self-contained source for Run and Copy code. */
   code: string;
   /**
-   * Evaluate mode required by the example. Omitted means the current console
-   * mode is fine (script and console both work). "module" is required for
-   * examples using import/export or preprocessor blocks; the play button
-   * switches the console's "Evaluate as" selector before running.
+   * Source goal for Run and validation. Defaults to a script.
+   * Use module for static imports, exports or top-level await.
    */
   mode?: "script" | "module";
-  /**
-   * Engine feature flags the example needs beyond the defaults. The play
-   * button enables missing ones (which restarts the realm) before evaluating.
-   * "runtime-types" is on by default in the playground and need not be listed.
-   */
+  /** Additional features for this run. Every example has runtime-types. */
   features?: string[];
   /**
-   * When true the example is expected to complete abruptly - it demonstrates
-   * an error the specification requires. The validation harness accepts a
-   * throw completion for these instead of failing.
+   * Expected abrupt completion. Use the engine diagnostic rule for a
+   * static error and the native error class for a syntax or runtime error.
+   * A boolean remains available for an arbitrary thrown value.
    */
-  throws?: boolean;
+  throws?: boolean | `rt-${string}` | "SyntaxError" | "TypeError" | "RangeError";
   /**
    * Expected console output for the validation harness, compared as the
    * newline-joined sequence of console calls. Mismatches are recorded in the

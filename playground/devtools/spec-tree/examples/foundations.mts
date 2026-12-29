@@ -5,10 +5,6 @@ import type { ExampleChapter } from "./types.mts";
  * (sec-runtime-types through sec-type-errors). Every code string was verified
  * against the built engine by scripts/validate-examples.mts; `expected` is the
  * harness-side inspect() rendering of the console calls.
- *
- * sec-deferred-applications is intentionally not covered here: an honest
- * example needs an unbound generic parameter, so it lands with the generics
- * batch.
  */
 export const foundations: ExampleChapter = [
   {
@@ -147,11 +143,11 @@ export const foundations: ExampleChapter = [
   },
   {
     section: "sec-issubtype",
-    title: "A tuple is covariant, and the store is what makes that sound",
-    summary: "The arity window lets a narrower tuple stand where a wider one is wanted, which is what makes the covariance useful for reading. The same object is reached through both, so a store is checked against the type the VALUE carries for that position rather than the one the wider view gives it.",
-    code: "type TupN = [uint8];\ntype TupW = [uint8 | string];\nlet narrow: TupN = [1];\nlet wide: TupW = narrow;\nconsole.log(Reflect.isAssignable(TupN, TupW), String(wide[0]));\nwide[0] = \"a string\";",
-    throws: true,
-    expected: "true '1'",
+    title: "Covariance keeps the original storage check",
+    summary: "The wider view admits a read of the cat. A write through an alias still has to satisfy the original Cat slot.",
+    code: "class Animal {}\nclass Cat extends Animal {}\ntype Cats = [Cat];\ntype Animals = [Animal];\nconst cats: Cats = [new Cat()];\nconst animals: Animals = cats;\nconsole.log(Reflect.isAssignable(Cats, Animals), animals[0] instanceof Cat);\nconst alias: any = animals;\nalias[0] = new Animal();",
+    throws: "TypeError",
+    expected: "true true",
   },
   {
     section: "sec-issubtype",
@@ -167,15 +163,15 @@ export const foundations: ExampleChapter = [
     title: "A tuple's positions and its arity are both its type",
     summary: "Each position takes its own type, a position beyond the arity is not a position at all, and a method that would move a value between positions of different types is refused - the copying forms carry the shape the operation produced instead.",
     code: "let t: [uint8, string] = [1, \"s\"];\nconst r = t.toReversed();\nr[0] = \"now first\";\nconsole.log(r[0], String(r[1]), t.length);\nt.reverse();",
-    throws: true,
-    expected: "'now first' '1' 2",
+    throws: "TypeError",
+    expected: "'now first' '1' 2 (typed)",
   },
   {
     section: "sec-isassignable",
     title: "Numeric types do not convert implicitly",
     summary: "A primitive type is assignable only to itself and any, so this is a checker error.",
     code: "let a: uint8 = 5;\nlet b: uint16 = a;",
-    throws: true,
+    throws: "rt-assignability",
     expected: "",
   },
   {
@@ -184,6 +180,21 @@ export const foundations: ExampleChapter = [
     summary: "The program that wants a uint8 to become a uint16 says so.",
     code: "let a: uint8 = 5;\nlet b: uint16 = uint16(a);\nconsole.log(b, b instanceof uint16);",
     expected: "5 (typed) true",
+  },
+  {
+    section: "sec-typed-strict-mode",
+    title: "An annotation makes its function strict",
+    summary: "The annotation on the parameter makes an unbound call preserve undefined as this.",
+    code: "function receiver(n: uint8) { return this; }\nconsole.log(receiver(1) === undefined);",
+    expected: "true",
+  },
+  {
+    section: "sec-checked-code",
+    title: "Checked without an annotation",
+    summary: "The match expression enables checking. The checker can already rule out the first arm for a literal subject.",
+    code: 'const label = match (2) {\n  when 1: "one";\n  default: "other";\n};',
+    throws: "rt-pattern-domain",
+    expected: "",
   },
   {
     section: "sec-static-type-of-an-expression",
@@ -222,6 +233,13 @@ export const foundations: ExampleChapter = [
     expected: "true",
   },
   {
+    section: "sec-type-evaluation-accounting",
+    title: "Two requests for one type",
+    summary: "Each builder call requests a type even when both return the same interned type. The host chooses the evaluation limit.",
+    code: 'function pair(T: type): type {\n  return Reflect.makeType({ kind: "tuple", elements: [\n    { type: T, rest: false }, { type: T, rest: false }\n  ] });\n}\ntype Point = pair(uint8);\ntype Size = pair(uint8);\nconsole.log(Point === Size);',
+    expected: "true",
+  },
+  {
     section: "sec-evaluatetotypeobject",
     title: "Alias and inline spelling agree",
     summary: "The spec's own example: a named type and its expansion are one Type Object.",
@@ -233,8 +251,29 @@ export const foundations: ExampleChapter = [
     title: "The checking pass runs first",
     summary: "A checker error is raised before any of the program runs - the log never happens.",
     code: 'console.log("never runs");\nlet x: uint8 = "hi";',
-    throws: true,
+    throws: "rt-assignability",
     expected: "",
+  },
+  {
+    section: "sec-class-value-origin-order",
+    title: "Heritage reads the current constructor",
+    summary: "Replacing the variable later leaves the superclass selected by extends intact.",
+    code: "class Start {}\nclass End {}\nlet Base = Start;\nclass Child extends Base {}\nBase = End;\nconst child: Start = new Child();\nconsole.log(Object.getPrototypeOf(Child) === Start, Base === End);",
+    expected: "true true",
+  },
+  {
+    section: "sec-incomplete-nominal-ancestry",
+    title: "A superclass chosen at run time",
+    summary: "A dynamic base leaves the ancestry open. The receiving boundary checks the actual instance.",
+    code: "class Row {}\nfunction make(Base: any): Row {\n  class Selected extends Base {}\n  return new Selected();\n}\nconsole.log(make(Row) instanceof Row);\ntry { make(class Other {}); } catch (e) { console.log(e.name); }",
+    expected: "true\n'TypeError'",
+  },
+  {
+    section: "sec-proved-library-operations",
+    title: "Grouped rows keep their element type",
+    summary: "The callback picks the key. The iteration source supplies the element type for each fresh group.",
+    code: 'const names: [].<string> = ["Ada", "Jo", "Mia"];\nconst groups = Map.groupBy(names, name => name.length);\nconst short = groups.get(2);\nif (short !== undefined) console.log(short[0]);',
+    expected: "'Jo'",
   },
   {
     section: "annex-evaluable-fragment",
@@ -248,7 +287,7 @@ export const foundations: ExampleChapter = [
     title: "The fragment is the grammar less a few forms",
     summary: "Async and generator forms are among the exclusions, and the reason shows in what happens: an async builder answers a Promise, and a Promise is not a type. The exclusion is not a separate check so much as the shape of what a builder must return.",
     code: "async function build() {\n  return Reflect.makeType({ kind: \"object\", properties: [] });\n}\ntype A = build();",
-    throws: true,
+    throws: "rt-compile-time-evaluability",
     expected: "",
   },
   {
@@ -292,7 +331,15 @@ export const foundations: ExampleChapter = [
     title: "Disjoint members make an intersection an error where it is written",
     summary: "AreDisjoint answers true for uint8 and string - no value is of both - so the written intersection is refused statically, before anything runs.",
     code: "type Nope = uint8 & string;",
-    throws: true,
+    throws: "rt-empty-intersection",
+    expected: "",
+  },
+  {
+    section: "sec-compositeshapesaredisjoint",
+    title: "Two incompatible tags",
+    summary: "The same required field cannot be both a string and a byte. The intersection fails before any value is constructed.",
+    code: "type Text = Composite.<{ payload: string }>;\ntype Byte = Composite.<{ payload: uint8 }>;\ntype Impossible = Text & Byte;",
+    throws: "rt-empty-intersection",
     expected: "",
   },
 ];
