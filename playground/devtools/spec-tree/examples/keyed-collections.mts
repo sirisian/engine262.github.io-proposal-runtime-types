@@ -19,12 +19,10 @@ export const keyedCollections: ExampleChapter = [
   },
   {
     section: "sec-collection-size",
-    title: "size reads at the index type",
-    summary:
-      "One type for every count a container reports, so a collection's size is comparable with an array's length. Before this the comparison was a TypeError.",
-    code:
-      'const m = new Map.<string, uint8>();\nm.set("a", 1);\nconst a: [].<uint8> = [1, 2, 3];\nconsole.log(m.size < a.length, Reflect.typeOf(m.size) === (type uint64));',
-    expected: "true true",
+    title: "Count elements with one index type",
+    summary: "Typed collections and typed arrays report sizes in the same index type. Ordinary collections retain Number sizes.",
+    code: 'const m = new Map.<string, uint8>();\nm.set("a", 1);\nconst a: [].<uint8> = [1, 2, 3];\nconsole.log(m.size < a.length, Reflect.typeOf(m.size) === Reflect.typeOf(a.length));\nconsole.log(Reflect.typeOf(m.size) === uint64, Reflect.typeOf(new Map().size) === number);',
+    expected: "true true\ntrue true",
   },
   {
     section: "sec-collection-size",
@@ -45,12 +43,10 @@ export const keyedCollections: ExampleChapter = [
   },
   {
     section: "sec-collection-iteration",
-    title: "forEach takes its value first",
-    summary:
-      "The order the language chose, and the order a reader most often gets wrong. Stating it is most of what typing forEach is worth.",
-    code:
-      'const m = new Map.<string, uint8>();\nm.set("a", 1);\nlet seen = "";\nm.forEach((value, key) => { seen = key + ":" + value; });\nconsole.log(seen);',
-    expected: "'a:1'",
+    title: "Receive value, key and collection in order",
+    summary: "The callback receives the admitted byte first, its string key second and the original map third.",
+    code: 'const m = new Map.<string, uint8>();\nm.set("a", 1);\nm.forEach((value, key, owner) => {\n  console.log(value is uint8, key is string, key, owner === m);\n});',
+    expected: "true true 'a' true",
   },
   {
     section: "sec-collection-runtimetypeof",
@@ -142,20 +138,16 @@ export const keyedCollections: ExampleChapter = [
   },
   {
     section: "sec-typed-standard-library-statics",
-    title: "A grouping static states how its types flow through",
-    summary:
-      "Map.groupBy takes its element type from the items and its key type from the callback, and types the callback's parameter on the way. An instance method is found through its receiver's type; a static has no typed receiver, so its signature is attached to the name.",
-    code:
-      'const scores: [].<uint32> = [1, 2, 1];\nconst grouped = Map.groupBy(scores, (n) => n > 1 ? "high" : "low");\nconsole.log(grouped.get("low").join(","), grouped.get("high").join(","));',
-    expected: "'1,1' '2'",
+    title: "Follow element types through Map.groupBy",
+    summary: "A typed input supplies the callback’s element type. Its string result selects the key type, and each group contains the original bytes.",
+    code: 'const scores: [].<uint8> = [1, 2, 1];\nconst grouped = Map.groupBy(scores, (n: uint8): string => n > 1 ? "high" : "low");\nconsole.log(grouped.get("low")?.join(","), grouped.get("high")?.join(","));\nconsole.log(grouped.get("low")?.[0] is uint8, grouped is Map.<string, [].<uint8>>);',
+    expected: "'1,1' '2'\ntrue true",
   },
   {
     section: "sec-getsetrecord-revised",
-    title: "A count is checked rather than coerced",
-    summary:
-      "A set operation reads the other operand's size. A typed collection's is a value of the index type and is read directly; an ordinary set-like's is a Number and takes the unchanged path.",
-    code:
-      "const a = new Set.<uint8>([1]);\nconst b = new Set.<uint8>([2]);\nconst like = { size: 1, has: (v) => v === 3, keys: () => [3][Symbol.iterator]() };\nconsole.log([...a.union(b)].join(\",\"), [...a.union(like)].join(\",\"));",
-    expected: "'1,2' '1,3'",
+    title: "Read an index size or convert a set-like size",
+    summary: "A typed set supplies a uint64 count directly. The ordinary set-like object converts its size once before the union reads its keys.",
+    code: 'const base = new Set.<uint8>([1]);\nconst typed = new Set.<uint8>([2]);\nlet conversions = 0;\nconst like = {\n  size: { valueOf() { conversions++; return 1; } },\n  has: v => v === 3,\n  keys: () => [3][Symbol.iterator]()\n};\nconsole.log(typed.size is uint64, [...base.union(typed)].join(","));\nconsole.log([...base.union(like)].join(","), conversions);',
+    expected: "true '1,2'\n'1,3' 1",
   },
 ];

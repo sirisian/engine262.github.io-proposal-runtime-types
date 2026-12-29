@@ -104,10 +104,10 @@ export const dependentAndMetadata: ExampleChapter = [
   },
   {
     section: "sec-metadataportion",
-    title: "Each meta type judges its portion",
-    summary: "The always-true subtype hook makes every base value a member of the parameterization.",
-    code: "meta float64 { default = {}; subtype(a, b) { return true; } }\nconsole.log((1 := float64) is float64.<{ a: 1 }>);",
-    expected: "true",
+    title: "Supply defaults for omitted metadata keys",
+    summary: "The hook compares unit and scale. Omitting scale uses 1, while an explicitly different scale is visible.",
+    code: 'type Units = { unit: string, scale: number };\nmeta Units {\n  default = { unit: "", scale: 1 };\n  subtype(a, b) { return a.unit === b.unit && a.scale === b.scale; }\n}\ntype Length = float64.<{ unit: "m" }>;\ntype Single = float64.<{ unit: "m", scale: 1 }>;\ntype Double = float64.<{ unit: "m", scale: 2 }>;\nconsole.log(Reflect.isAssignable(Length, Single), Reflect.isAssignable(Length, Double));',
+    expected: "true false",
   },
   {
     section: "sec-metadata-conversion",

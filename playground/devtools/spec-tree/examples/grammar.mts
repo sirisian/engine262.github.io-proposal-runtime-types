@@ -9,17 +9,17 @@ import type { ExampleChapter } from "./types.mts";
 export const grammar: ExampleChapter = [
   {
     section: "sec-type-grammar",
-    title: "The type operator resolves the collision",
-    summary: "An object type would read as a block in expression position; the type operator parses its operand as a type.",
-    code: "console.log(typeof (type { x: uint8 }), typeof uint8);",
-    expected: "'object' 'object'",
+    title: "Parse a structural type in an expression",
+    summary: "The type operator introduces a type operand. An ordinary object literal with the same key is a value of that type.",
+    code: "const Shape = type { x: uint8 };\nconst point = { x: 5 := uint8 };\nconsole.log(Shape is type, point is type, point is Shape);",
+    expected: "true false true",
   },
   {
     section: "sec-lexical-grammar-for-types",
-    title: "The lexicon coexists",
-    summary: "Template literals are untouched, and := is one token converting its left operand.",
-    code: 'console.log(`a${1}b`, ("s" := string));',
-    expected: "'a1b' 's'",
+    title: "Recognize type punctuators in expressions",
+    summary: "The conversion operator and the generic argument list produce a typed value and a typed array.",
+    code: "const value = 9 := uint8;\nconst items: [].<uint8> = [value];\nconsole.log(items[0] is uint8, items[0] is uint16);",
+    expected: "true false",
   },
   {
     section: "sec-type-punctuators",
@@ -37,10 +37,10 @@ export const grammar: ExampleChapter = [
   },
   {
     section: "sec-input-element-type",
-    title: "Comparison survives next door",
-    summary: "The goal symbol keeps .< for type arguments and < for less-than in the same program.",
-    code: 'const pairs = new Map.<string, uint8>();\npairs.set("a", 1);\nconsole.log(pairs.size, pairs.get("a"), 3 < 5);',
-    expected: "1 (typed) 1 (typed) true",
+    title: "Two closing brackets or one shift?",
+    summary: "Nested type arguments close with two separate tokens. In the following expression the same characters form a right shift.",
+    code: "type Matrix = [].<[].<uint8>>;\nconst rows: Matrix = [[8]];\nconsole.log(rows[0][0] is uint8, 8 >> 1);",
+    expected: "true 4",
   },
   {
     section: "sec-type-expressions",
@@ -137,9 +137,9 @@ export const grammar: ExampleChapter = [
   {
     section: "sec-array-literal-static-type",
     title: "An array literal takes its type from its position",
-    summary: "With no contextual type the literal is an ordinary array; at a typed position it is the typed array the position wants, and the elements convert at the boundary rather than after it.",
-    code: "let plain = [1, 2, 3];\nconsole.log(Reflect.getReflection(Reflect.typeOf(plain)).kind);\nlet typed: [].<uint8> = [1, 2, 3];\nconsole.log(typed.length, typed[0]);",
-    expected: "'array'\n3 (typed) 1 (typed)",
+    summary: "The same literal acquires typed elements in an annotated array position. Inspect the first element in each array.",
+    code: "const plain = [1, 2, 3];\nconst typed: [].<uint8> = [1, 2, 3];\nconsole.log(plain[0] is uint8, typed[0] is uint8);",
+    expected: "false true",
   },
   {
     section: "sec-object-types",

@@ -46,6 +46,15 @@ a new chapter in `index.mts`. Keep the source small enough to copy and run.
   error class. An unrelated syntax error must fail validation.
 - Set `mode: "module"` for static imports, exports or top-level await. A script
   using `defineModule` needs `features: ["virtual-module-loader"]`.
+- In resource-limit examples, set `limits.typeEvaluationBudget.steps`,
+  `limits.returnInferenceBudget.evaluations` or
+  `limits.returnInferenceBudget.results`. Explain the setting in the summary.
+  Validation also runs the same source with default limits and requires success.
+- For host observations, `inspect: "origins"` reads the type returned by a
+  script’s final expression. `inspect: "artifact"` round-trips the exported
+  types of a module and checks rejection of an obsolete semantics identifier.
+  Include the lines prefixed with `Host` in `expected`. **Copy code** copies
+  only the program. **Run** also applies the host settings and observations.
 - Probe a module with `node scripts/validate-examples.mts --probe demo.js --module`.
   Add `--features virtual-module-loader` to probe a virtual import.
 

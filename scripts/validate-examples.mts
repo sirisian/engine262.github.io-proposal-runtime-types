@@ -85,6 +85,13 @@ for (const example of ALL_EXAMPLES) {
   let result: RunResult;
   try {
     result = await runExample(example, (error) => TypeDiagnosticOf(error)?.rule);
+    if (example.limits) {
+      // Isolate the host limit from unrelated errors in the source.
+      const control = await runExample({ ...example, limits: undefined });
+      if (control.completionType !== "normal") {
+        throw new Error("failed at default limits: " + control.errorText);
+      }
+    }
   } catch (error) {
     console.error(`FAIL   ${label}: harness threw: ${error}`);
     failures += 1;

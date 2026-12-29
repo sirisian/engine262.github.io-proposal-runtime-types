@@ -125,10 +125,10 @@ export const enforcement: ExampleChapter = [
   },
   {
     section: "sec-check-elision",
-    title: "Known types need no check",
-    summary: "uint8 to uint8 is established statically, so no runtime check exists here - only any and literals need the boundary.",
-    code: "let a: uint8 = 5;\nlet b: uint8 = a;\nconsole.log(b);",
-    expected: "5 (typed)",
+    title: "When a boundary still has work to do",
+    summary: "Copying a stable byte preserves its representation. A literal still needs construction, and a dynamic value still needs a range check.",
+    code: "const literal: uint8 = 5;\nlet copy: uint8 = literal;\nconsole.log(literal is uint8, copy is uint8);\nconst dynamic: any = 300;\ntry { copy = dynamic; }\ncatch (e) { console.log(e instanceof RangeError, copy); }",
+    expected: "true true\ntrue 5 (typed)",
   },
   {
     section: "sec-typed-storage",
@@ -169,9 +169,10 @@ export const enforcement: ExampleChapter = [
   },
   {
     section: "sec-elision-stability",
-    title: "A type survives being copied and passed",
-    summary: "Eliding a check must not change what a value IS: a binding copied from a typed one, and a value returned from a call, both still carry the type - which is what lets the checker drop a check it has already made rather than only defer it.",
-    code: "let a: uint8 = 5;\nlet b = a;\nconsole.log(Reflect.typeOf(b) === uint8);\nfunction id(v: uint8) { return v; }\nlet c = id((5 := uint8));\nconsole.log(Reflect.typeOf(c) === uint8);",
-    expected: "true\ntrue",
+    title: "Check the result of a shallowly admitted callable",
+    summary: "The callback type alone cannot prove how its implementation behaves. The caller still checks the result against its declared byte return.",
+    code: 'function bad() { return "wrong"; }\nconst callback: () => uint8 = bad;\nfunction read(): uint8 { return callback(); }\nread();',
+    throws: "TypeError",
+    expected: "",
   },
 ];

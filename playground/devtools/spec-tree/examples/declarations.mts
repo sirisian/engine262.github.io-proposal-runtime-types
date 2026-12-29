@@ -94,11 +94,9 @@ export const declarations: ExampleChapter = [
   },
   {
     section: "sec-defaultvalueof",
-    title: "A type with no zero must be initialized",
-    summary: "The clause has a second half: where a type has no default, declaring a binding of it without an initializer is a type error, so the operation reports the absence rather than the binding holding a value of no type.",
-    code: 'let ok: uint8 | null;\nconsole.log(ok);\nlet refused: uint8 | string;',
-    // The refusal is an EARLY ERROR now, so the log above it never runs: the
-    // whole source text is rejected rather than evaluated.
+    title: "A union without a default",
+    summary: "A byte and a string have different defaults. This union offers no unique choice, so its binding needs an initializer.",
+    code: "let refused: uint8 | string;",
     throws: "rt-missing-default",
     expected: "",
   },
@@ -125,21 +123,18 @@ export const declarations: ExampleChapter = [
   },
   {
     section: "sec-defaultvalueof",
-    title: "A brand with no way in has no zero",
-    summary: "The same rule read the other way. With no cast declared nothing crosses from an unconstrained value, so the parameterization has no default and its declaration needs an initializer - which is also how a class states that its zero-filled form is not meaningful, by holding a field of such a type.",
-    code: "type Dim = { m: number };\nmeta Dim { default = { m: 0 }; subtype(a, b) { return a.m === b.m; } }\ntype Meter = float64.<{ m: 1 }>;\nconsole.log('declared');\nlet h: Meter;",
+    title: "A refinement without a default",
+    summary: "The metadata supplies no way to turn the base default into meters. An uninitialized binding is rejected.",
+    code: "type Dim = { m: number };\nmeta Dim { default = { m: 0 }; subtype(a, b) { return a.m === b.m; } }\ntype Meter = float64.<{ m: 1 }>;\nlet h: Meter;",
     throws: "rt-missing-default",
-    // Nothing prints: the declaration below is refused before the source text
-    // runs, which is what an Early Error means.
     expected: "",
   },
   {
     section: "sec-defaultvalueof",
-    title: "A cast is a way in, not a way past",
-    summary: "Where a meta type defines validate the crossing still runs it, so a bound that refuses the base's zero leaves the parameterization without one even though a cast is declared, and an out-of-range initializer is refused at the same boundary.",
-    code: "type Bnd = { lo: number };\nmeta Bnd { default = { lo: -Infinity }; subtype(a, b) { return a.lo >= b.lo; } validate(v, c) { return Number(v) >= c.lo; } }\nprimitive float64 { operator float64.<{ lo: 0 }>(): float64.<{ lo: 0 }> { return this; } }\nprimitive float64 { operator float64.<{ lo: 1 }>(): float64.<{ lo: 1 }> { return this; } }\nlet ok: float64.<{ lo: 0 }>;\nconsole.log(Number(ok));\nlet refused: float64.<{ lo: 1 }>;",
+    title: "Validation can reject a default",
+    summary: "The cast exists, but validate rejects zero for the positive refinement. The binding still requires an initializer.",
+    code: "type Bnd = { lo: number };\nmeta Bnd { default = { lo: -Infinity }; subtype(a, b) { return a.lo >= b.lo; } validate(v, c) { return Number(v) >= c.lo; } }\nprimitive float64 { operator float64.<{ lo: 1 }>(): float64.<{ lo: 1 }> { return this; } }\nlet refused: float64.<{ lo: 1 }>;",
     throws: "rt-missing-default",
-    // As above - the log never runs, because the refusal is a check-time one.
     expected: "",
   },
   {
@@ -175,7 +170,7 @@ export const declarations: ExampleChapter = [
     section: "sec-narrowing-flow",
     title: "Narrow past an early return",
     summary: "The string branch exits. The remaining path can use the numeric member of the union.",
-    code: 'function lengthOrValue(x: uint8 | string) {\n  if (typeof x === "string") return x.length;\n  return Number(x);\n}\nconsole.log(lengthOrValue("red"), lengthOrValue(7 := uint8));',
+    code: 'function lengthOrValue(x: uint8 | string) {\n  if (typeof x === "string") return x.length;\n  const byte: uint8 = x;\n  return Number(byte);\n}\nconsole.log(lengthOrValue("red"), lengthOrValue(7 := uint8));',
     expected: "3 7",
   },
   {

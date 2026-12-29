@@ -20,6 +20,13 @@ export interface SpecExample {
   mode?: "script" | "module";
   /** Additional features for this run. Every example has runtime-types. */
   features?: string[];
+  /** Host limits for a resource example. Validate the same source at normal limits too. */
+  limits?: {
+    typeEvaluationBudget?: { steps: number };
+    returnInferenceBudget?: { evaluations: number } | { results: number };
+  };
+  /** Optional host observation after normal completion, labelled in the output. */
+  inspect?: "origins" | "artifact";
   /**
    * Expected abrupt completion. Use the engine diagnostic rule for a
    * static error and the native error class for a syntax or runtime error.

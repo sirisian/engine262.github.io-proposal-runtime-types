@@ -84,10 +84,9 @@ export const reflection: ExampleChapter = [
   },
   {
     section: "sec-weak-references-and-typed-objects",
-    title: "A value class has no weak identity",
-    summary: "A value type has no identity for a weak reference to track, so WeakRef refuses it.",
-    code: "value class P { x: uint8; }\nnew WeakRef(new P());",
-    throws: "rt-weak-target",
-    expected: "",
+    title: "Check weak identity at run time",
+    summary: "An ordinary class instance is a valid weak key. A value class instance supplied through any fails the runtime identity check.",
+    code: "class Entity { x: uint8 = 1; }\nvalue class Point { x: uint8 = 1; }\nconst key = new Entity(), keys = new WeakSet();\nkeys.add(key);\nconsole.log(keys.has(key));\nconst point: any = new Point();\ntry { keys.add(point); }\ncatch (e) { console.log(e instanceof TypeError); }",
+    expected: "true\ntrue",
   },
 ];

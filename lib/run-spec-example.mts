@@ -4,9 +4,19 @@ import {
   composeModuleLoaders, createBuiltinModuleLoader, CreateBuiltinFunction,
   CreateNonEnumerableDataPropertyOrThrow, JSStringValue, ThrowCompletion, Value,
 } from "@engine262/engine262";
+import * as engine from "@engine262/engine262";
 import { createConsole } from "@engine262/engine262/inspector";
 
 import type { SpecExample } from "../playground/devtools/spec-tree/examples/types.mts";
+
+// The general playground can also be built against upstream engine262.
+// These optional observation APIs belong to the runtime-types fork.
+interface ExampleHost {
+  TypeOrigins?(value: object): readonly { name?: string }[];
+  ProduceArtifact?(entry: unknown): { semantics: string } | undefined;
+  ReadArtifact?(artifact: { semantics: string }, resolve: () => undefined, realm: ManagedRealm): Map<string, unknown> | undefined;
+}
+const host = engine as ExampleHost;
 
 export interface RunResult {
   completionType: string;
@@ -18,13 +28,13 @@ export interface RunResult {
 /** Each run has its own global bindings, metadata declarations and module cache.
  * Run serially within a worker because engine262 keeps one surrounding agent. */
 export async function runExample(
-  example: Pick<SpecExample, "code" | "mode" | "features">,
+  example: Pick<SpecExample, "code" | "mode" | "features" | "limits" | "inspect">,
   diagnosticRule?: (error: unknown) => string | undefined,
 ): Promise<RunResult> {
   const features = ["runtime-types", ...(example.features ?? [])];
   const agent = new Agent({ features });
   setSurroundingAgent(agent);
-  const realm = new ManagedRealm({ resolverCache: new ModuleCache() });
+  const realm = new ManagedRealm({ resolverCache: new ModuleCache(), ...example.limits });
   if (features.includes("virtual-module-loader")) {
     // Only the virtual modules defined by this example are available.
     const virtualModuleSourceCache = new Map<string, string>();
@@ -77,9 +87,21 @@ export async function runExample(
     },
   });
   let completion;
+  let entry;
   if (example.mode === "module") {
     const done = Promise.withResolvers<ValueCompletion<PromiseObject>>();
-    realm.evaluateModule(example.code, "example.mjs", done.resolve);
+    if (example.inspect === "artifact") {
+      // Retain the exact linked module that produced this run's exports.
+      const compiled = realm.compileModule(example.code, { specifier: "example.mjs" });
+      if (compiled.Type === "throw") {
+        done.resolve(compiled);
+      } else {
+        entry = compiled.Value;
+        realm.evaluateModule(entry, "example.mjs", done.resolve);
+      }
+    } else {
+      realm.evaluateModule(example.code, "example.mjs", done.resolve);
+    }
     // The callback can return the evaluation promise directly or wrapped
     // in a completion. A rejected promise is an example failure too.
     const settled = EnsureCompletion(await done.promise);
@@ -107,6 +129,22 @@ export async function runExample(
     } finally {
       pop?.();
     }
+  } else if (example.inspect === "origins") {
+    if (!host.TypeOrigins) throw new Error("TypeOrigins requires the runtime-types engine");
+    const names = host.TypeOrigins(completion.Value).map(origin => origin.name).sort();
+    output.push("Host origins: " + names.join(", "));
+  } else if (example.inspect === "artifact") {
+    if (!entry || !host.ProduceArtifact || !host.ReadArtifact) {
+      throw new Error("Expansion artifacts require a module and the runtime-types engine");
+    }
+    const artifact = host.ProduceArtifact(entry);
+    if (!artifact) throw new Error("Could not produce an expansion artifact");
+    const wire = JSON.parse(JSON.stringify(artifact));
+    const restored = host.ReadArtifact(wire, () => undefined, realm);
+    if (!restored) throw new Error("Could not read this module's expansion artifact");
+    const stale = host.ReadArtifact({ ...wire, semantics: "outdated" }, () => undefined, realm);
+    output.push("Host restored: " + [...restored.keys()].sort().join(", "));
+    output.push("Host accepted stale semantics: " + (stale !== undefined));
   }
   return { completionType: completion.Type, errorKind, errorText, output: output.join("\n") };
 }
