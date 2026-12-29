@@ -357,7 +357,7 @@ export const compositesAndMatching: ExampleChapter = [
   },
   {
     section: "sec-pattern-static-semantics",
-    title: "Type each arm’s bindings",
+    title: "Type each armâ€™s bindings",
     summary: "The first arm binds a string with a length. The second binds a byte that supports typed arithmetic.",
     code: 'function show(v: string | uint8) {\n  const r = match (v) {\n    when let s: string: s.length;\n    when let n: uint8: n + (1 := uint8);\n  };\n  console.log(r);\n}\nshow("hi");\nshow(4 := uint8);',
     expected: "2\n5 (typed)",

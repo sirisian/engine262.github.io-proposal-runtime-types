@@ -120,7 +120,7 @@ export const decorators: ExampleChapter = [
   {
     section: "sec-applyreplacementdecorator",
     title: "Reject an abrupt replacement",
-    summary: "Throwing during replacement rejects the importing module with a syntax error carrying the macro’s message.",
+    summary: "Throwing during replacement rejects the importing module with a syntax error carrying the macroâ€™s message.",
     mode: "module",
     features: ["virtual-module-loader"],
     code: "defineModule(\"macros.js\", 'export function reject(tokens) { throw \"invalid declaration\"; }');\ndefineModule(\"main.js\", 'import { reject } from \"macros.js\" with { preprocessor: \"true\" };\\n@reject class C {}');\nawait import(\"main.js\").catch(e => console.log(e.name, e.message));",

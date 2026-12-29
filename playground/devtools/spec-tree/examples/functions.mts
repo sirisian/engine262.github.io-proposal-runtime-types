@@ -214,14 +214,14 @@ export const functions: ExampleChapter = [
   {
     section: "sec-anchored-contributions",
     title: "Anchor an inferred result in a local binding",
-    summary: "The unchanged local contributes its initializer’s type. A nested function’s return belongs to that function alone.",
+    summary: "The unchanged local contributes its initializerâ€™s type. A nested functionâ€™s return belongs to that function alone.",
     code: 'function copy(n: uint8) {\n  const saved = n;\n  function other() { return "text"; }\n  return saved;\n}\nconst signature = Reflect.getReflection(Reflect.typeOf(copy)).signatures[0];\nconsole.log(signature.return.type === uint8, copy(4));',
     expected: "true 4 (typed)",
   },
   {
     section: "sec-inference-fixpoint",
     title: "Infer the result of a recursive call",
-    summary: "The base case anchors the recursive function’s return type. A call with a nonzero argument takes the recursive path.",
+    summary: "The base case anchors the recursive functionâ€™s return type. A call with a nonzero argument takes the recursive path.",
     code: "{\n  function countdown(n: uint8) {\n    if (n === 0) return 1 := uint8;\n    return countdown(n - 1);\n  }\n  const result: uint8 = countdown(3);\n  const signature = Reflect.getReflection(Reflect.typeOf(countdown)).signatures[0];\n  console.log(result, signature.return.type === uint8);\n}",
     expected: "1 (typed) true",
   },

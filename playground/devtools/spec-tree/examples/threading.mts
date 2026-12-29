@@ -64,7 +64,7 @@ export const threading: ExampleChapter = [
   {
     section: "sec-createthread",
     title: "Each call creates a fresh agent",
-    summary: "Each worker increments its own slot from zero. Neither inherits the caller’s value.",
+    summary: "Each worker increments its own slot from zero. Neither inherits the callerâ€™s value.",
     mode: "module",
     code: "const slot = new ThreadLocal(0);\nslot.value = 8;\nfunction tick() { return ++slot.value; }\nconst a = tick.callThread();\nconst b = tick.callThread();\nconsole.log(await a, await b, slot.value);",
     expected: "1 1 8",
@@ -121,7 +121,7 @@ export const threading: ExampleChapter = [
   },
   {
     section: "sec-validateatomictarget",
-    title: "Validate the target’s declared type",
+    title: "Validate the targetâ€™s declared type",
     summary: "Both uint32 locations admit atomic operations. The untyped property also holds a number but lacks a typed storage location.",
     code: "let s: shared uint32 = 5;\nAtomics.add(ref s, 3);\nlet u: uint32 = 5;\nAtomics.add(ref u, 3);\nconsole.log(s, u);\nconst box = { n: 5 };\ntry { Atomics.add(ref box.n, 3); }\ncatch (e) { console.log(e instanceof TypeError, box.n); }",
     expected: "8 (typed) 8 (typed)\ntrue 5",

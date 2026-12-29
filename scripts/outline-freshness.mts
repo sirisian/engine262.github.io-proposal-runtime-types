@@ -57,7 +57,7 @@ export async function warnIfOutlineIsStale(outlineIds: ReadonlySet<string>): Pro
   );
   const show = (label: string, ids: string[]) => {
     if (ids.length === 0) return;
-    console.error(`         ${label}: ${ids.slice(0, 8).join(", ")}${ids.length > 8 ? ", …" : ""}`);
+    console.error(`         ${label}: ${ids.slice(0, 8).join(", ")}${ids.length > 8 ? ", ..." : ""}`);
   };
   show("only in spec.emu", missing);
   show("only in the outline", extra);

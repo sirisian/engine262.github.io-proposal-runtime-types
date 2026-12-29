@@ -160,7 +160,7 @@ export const layoutAndMisc: ExampleChapter = [
   {
     section: "sec-span-liveness",
     title: "A span expires when its owner relocates",
-    summary: "Reserving the existing capacity preserves the window. Requesting one more element forces relocation without changing the owner’s length.",
+    summary: "Reserving the existing capacity preserves the window. Requesting one more element forces relocation without changing the ownerâ€™s length.",
     code: "function borrow(a: Span.<uint8>) { return a; }\nconst bytes: [].<uint8> = [7];\nconst window = borrow(bytes);\nbytes.reserve(bytes.capacity);\nconsole.log(window[0]);\nbytes.reserve(bytes.capacity + 1);\nconsole.log(bytes.length, bytes[0]);\nconsole.log(window[0]);",
     throws: "TypeError",
     expected: "7 (typed)\n1 (typed) 7 (typed)",
@@ -202,7 +202,7 @@ export const layoutAndMisc: ExampleChapter = [
   },
   {
     section: "sec-checked-contracts",
-    title: "Check a builder’s return contract",
+    title: "Check a builderâ€™s return contract",
     summary: "The result predicate promises the byte type. Returning uint16 violates that promise during evaluation of the type declaration.",
     code: "function byteType(T: type): type where return === uint8 { return T; }\ntype Result = byteType(uint16);",
     throws: "rt-type-evaluation",
@@ -233,7 +233,7 @@ export const layoutAndMisc: ExampleChapter = [
   {
     section: "sec-declared-inverses",
     title: "Infer through a declared inverse",
-    summary: "T appears only in boxOf(T) and has no finite bound. The inverse proposes the box’s type argument and the forward builder checks it.",
+    summary: "T appears only in boxOf(T) and has no finite bound. The inverse proposes the boxâ€™s type argument and the forward builder checks it.",
     mode: "module",
     code: 'import { inverse } from "std:types";\nclass Box<T: type> {\n  value: T;\n  constructor(value: T) { this.value = value; }\n}\nfunction unbox(B) { return Reflect.getReflection(B).generic.arguments[0]; }\n@inverse(unbox)\nfunction boxOf(T) { const element = T; return type Box.<element>; }\nfunction elementOf<T: type>(box: boxOf(T)): type { return T; }\nconsole.log(elementOf(new Box.<uint8>(1)) === uint8);',
     expected: "true",
@@ -401,7 +401,7 @@ export const layoutAndMisc: ExampleChapter = [
   {
     section: "sec-provenance",
     title: "Inspect both declaration sites",
-    summary: "Both aliases denote the same type. Reflection hides origins, but DevTools asks the host for the final expression’s declaration sites.",
+    summary: "Both aliases denote the same type. Reflection hides origins, but DevTools asks the host for the final expressionâ€™s declaration sites.",
     inspect: "origins",
     code: 'type A = { x: uint8 };\ntype B = { x: uint8 };\nconst r = Reflect.getReflection(A);\nconsole.log(A === B, "origin" in r.properties[0]);\nA;',
     expected: "true false\nHost origins: A, B",
@@ -409,7 +409,7 @@ export const layoutAndMisc: ExampleChapter = [
   {
     section: "sec-expansion-artifact",
     title: "Round-trip an expansion artifact",
-    summary: "DevTools serializes this module’s public types and reads them back. It also tries the same artifact with an obsolete semantics identifier.",
+    summary: "DevTools serializes this moduleâ€™s public types and reads them back. It also tries the same artifact with an obsolete semantics identifier.",
     mode: "module",
     inspect: "artifact",
     code: "type Hidden = { id: uint8 };\ntype Public = { name: string };\nexport { Public };",

@@ -139,7 +139,7 @@ export const keyedCollections: ExampleChapter = [
   {
     section: "sec-typed-standard-library-statics",
     title: "Follow element types through Map.groupBy",
-    summary: "A typed input supplies the callback’s element type. Its string result selects the key type, and each group contains the original bytes.",
+    summary: "A typed input supplies the callbackâ€™s element type. Its string result selects the key type, and each group contains the original bytes.",
     code: 'const scores: [].<uint8> = [1, 2, 1];\nconst grouped = Map.groupBy(scores, (n: uint8): string => n > 1 ? "high" : "low");\nconsole.log(grouped.get("low")?.join(","), grouped.get("high")?.join(","));\nconsole.log(grouped.get("low")?.[0] is uint8, grouped is Map.<string, [].<uint8>>);',
     expected: "'1,1' '2'\ntrue true",
   },

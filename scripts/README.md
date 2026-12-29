@@ -51,7 +51,7 @@ a new chapter in `index.mts`. Keep the source small enough to copy and run.
   `limits.returnInferenceBudget.results`. Explain the setting in the summary.
   Validation also runs the same source with default limits and requires success.
 - For host observations, `inspect: "origins"` reads the type returned by a
-  script’s final expression. `inspect: "artifact"` round-trips the exported
+  scriptâ€™s final expression. `inspect: "artifact"` round-trips the exported
   types of a module and checks rejection of an obsolete semantics identifier.
   Include the lines prefixed with `Host` in `expected`. **Copy code** copies
   only the program. **Run** also applies the host settings and observations.
